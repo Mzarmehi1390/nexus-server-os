@@ -21,6 +21,11 @@
 - Kernel, systemd, OpenSSH, Docker, Podman, nginx, PostgreSQL, Cockpit, live-build, debootstrap.
 
 ## Custom components
+- `api/src/stores/`: in-memory and PostgreSQL backends behind a common interface.
+- `api/src/routes/backup.js`: backup and restore.
+- `api/src/routes/monitoring.js`: metrics and alerts.
+- `api/src/agentClient.js`: authenticated calls to the host agent.
+- TLS termination via nginx with self-signed cert generation on first boot.
 
 - `agent/`: host-side service that executes privileged operations requested by the API.
 - `api/`: REST API for server management, auth, deployment orchestration.

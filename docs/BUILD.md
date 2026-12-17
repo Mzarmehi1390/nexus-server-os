@@ -22,6 +22,18 @@ sudo ./build/scripts/build-image.sh arm64
 
 ## Reproducibility
 
+- Run `./build/scripts/generate-lock.sh` on a build host to pin package versions into `os/packages/versions.lock`.
+- Set `SOURCE_DATE_EPOCH` for deterministic timestamps.
+
+## TLS
+
+- Nginx terminates TLS using `/etc/nexus/tls/server.crt` and `server.key`.
+- First boot generates a self-signed certificate if none exists.
+
+## ARM64
+
+- CI runs on `ubuntu-24.04-arm` to catch regressions on the stated target architecture.
+
 - Package versions pinned in `os/packages/*.list`.
 - Build scripts use `SOURCE_DATE_EPOCH` when set.
 - CI workflow in `.github/workflows/`.

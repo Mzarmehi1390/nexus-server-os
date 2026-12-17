@@ -3,6 +3,8 @@
 # Usage: build-iso.sh [x86_64|arm64]
 set -euo pipefail
 
+export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(date +%s)}"
+
 ARCH="${1:-x86_64}"
 case "$ARCH" in
   x86_64) LB_ARCH="amd64" ;;
@@ -28,10 +30,13 @@ lb config \
   --iso-volume "NEXUS-SERVER-OS" \
   --image-name "nexus-server-os-${VERSION}-${LB_ARCH}"
 
-# Package lists
+# Package lists (pinned via versions.lock when available)
 mkdir -p config/package-lists
 cp "$ROOT/os/packages/common.list.chroot" config/package-lists/ 2>/dev/null || true
 cp "$ROOT/os/packages/server.list.chroot" config/package-lists/ 2>/dev/null || true
+if [ -f "$ROOT/os/packages/versions.lock" ]; then
+  cp "$ROOT/os/packages/versions.lock" config/package-lists/ 2>/dev/null || true
+fi
 
 # Build web dashboard
 if [ -d "$ROOT/web" ]; then

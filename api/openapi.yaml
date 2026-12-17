@@ -1,0 +1,60 @@
+openapi: 3.0.3
+info:
+  title: NEXUS SERVER OS API
+  version: 0.1.0
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: OK
+  /api/auth/login:
+    post:
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username: { type: string }
+                password: { type: string }
+      responses:
+        '200':
+          description: Token
+  /api/system/status:
+    get:
+      summary: System status
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+  /api/deployments:
+    get:
+      summary: List deployments
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+    post:
+      summary: Create deployment
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Created }
+  /api/deployments/{id}:
+    delete:
+      summary: Delete deployment
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '204': { description: No content }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

@@ -1,0 +1,9 @@
+{
+  "name": "nexus-server-os",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test 'tests/*.js' 'api/tests/*.js' 'agent/tests/*.js'",
+    "test:build": "node --test tests/"
+  }
+}
