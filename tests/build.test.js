@@ -30,6 +30,10 @@ test('overlay contains required files', () => {
   for (const f of required) assert.ok(fs.existsSync(path.join(ROOT, f)), `${f} missing`);
 });
 
+test('versions.lock exists', () => {
+  assert.ok(fs.existsSync(path.join(ROOT, 'os/packages/versions.lock')));
+});
+
 test('package lists are non-empty', () => {
   for (const f of ['os/packages/common.list.chroot', 'os/packages/server.list.chroot']) {
     const content = fs.readFileSync(path.join(ROOT, f), 'utf8');

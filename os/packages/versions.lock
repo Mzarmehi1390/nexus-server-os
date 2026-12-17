@@ -1,0 +1,4 @@
+# NEXUS package version lock
+# Generate on a build host: ./build/scripts/generate-lock.sh
+# Format: package=version
+# (empty until generated on a build host)
