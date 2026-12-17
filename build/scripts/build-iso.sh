@@ -29,9 +29,9 @@ lb config \
   --archive-areas "main restricted universe multiverse" \
   --mirror-bootstrap "http://archive.ubuntu.com/ubuntu/" \
   --mirror-chroot "http://archive.ubuntu.com/ubuntu/" \
-  --mirror-chroot-security "http://security.ubuntu.com/ubuntu/" \
   --mirror-binary "http://archive.ubuntu.com/ubuntu/" \
-  --mirror-binary-security "http://security.ubuntu.com/ubuntu/" \
+  --security false \
+  --updates true \
   --bootappend-live "boot=live components quiet" \
   --syslinux-theme live-build \
   --iso-volume "NEXUS-SERVER-OS"
