@@ -31,7 +31,7 @@ lb config \
   --mirror-chroot "http://archive.ubuntu.com/ubuntu/" \
   --mirror-binary "http://archive.ubuntu.com/ubuntu/" \
   --security false \
-  --updates true \
+  --volatile true \
   --bootappend-live "boot=live components quiet" \
   --syslinux-theme live-build \
   --iso-volume "NEXUS-SERVER-OS"
