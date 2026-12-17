@@ -3,8 +3,8 @@ ubuntu-minimal
 systemd
 systemd-sysv
 linux-generic
-grub-pc
-grub-efi-amd64
+grub-pc-bin
+grub-efi-amd64-bin
 shim-signed
 openssh-server
 ufw
