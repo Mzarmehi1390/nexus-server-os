@@ -23,12 +23,12 @@ command -v lb >/dev/null 2>&1 || { echo "live-build (lb) not found. Install live
 cd "$WORK"
 rm -rf config
 lb config \
+  --mode ubuntu \
   --distribution noble \
   --architecture "$LB_ARCH" \
   --archive-areas "main restricted universe multiverse" \
   --bootappend-live "boot=live components quiet" \
-  --iso-volume "NEXUS-SERVER-OS" \
-  --image-name "nexus-server-os-${VERSION}-${LB_ARCH}"
+  --iso-volume "NEXUS-SERVER-OS"
 
 # Package lists (pinned via versions.lock when available)
 mkdir -p config/package-lists
