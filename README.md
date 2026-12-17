@@ -33,3 +33,32 @@ NEXUS reuses established Linux components. See `docs/REUSE_INVENTORY.md`. Custom
 ## Status
 
 First bootable version in progress. See `docs/BUILD.md`.
+
+## Quick start (API)
+
+```
+cd api && npm ci && npm test
+npm start
+```
+
+Default admin credentials: `admin` / `nexus` (change in production).
+
+## Quick start (Web dashboard)
+
+```
+cd web && npm ci && npm run build
+```
+
+## Full test suite
+
+```
+npm test
+```
+
+## Build ISO/image
+
+Requires a capable Ubuntu build host. See `docs/BUILD.md`.
+
+## License
+
+MIT. See `LICENSE`.
