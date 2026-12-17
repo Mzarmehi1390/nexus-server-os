@@ -1,0 +1,15 @@
+[Unit]
+Description=NEXUS Server OS Agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/nexus-agent
+Restart=on-failure
+RestartSec=5
+User=root
+Environment=NEXUS_API_URL=http://127.0.0.1:8443
+
+[Install]
+WantedBy=multi-user.target

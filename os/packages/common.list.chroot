@@ -1,0 +1,21 @@
+# Common packages for all profiles
+ubuntu-minimal
+systemd
+systemd-sysv
+linux-generic
+grub-pc
+grub-efi-amd64
+shim-signed
+openssh-server
+ufw
+nftables
+sudo
+curl
+wget
+git
+ca-certificates
+unattended-upgrades
+netplan.io
+network-manager
+vim-tiny
+htop
