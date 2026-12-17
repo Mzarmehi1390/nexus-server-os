@@ -23,12 +23,17 @@ command -v lb >/dev/null 2>&1 || { echo "live-build (lb) not found. Install live
 cd "$WORK"
 rm -rf config
 lb config \
-  --mode ubuntu \
+  --mode debian \
   --distribution noble \
   --architecture "$LB_ARCH" \
   --archive-areas "main restricted universe multiverse" \
+  --mirror-bootstrap "http://archive.ubuntu.com/ubuntu/" \
+  --mirror-chroot "http://archive.ubuntu.com/ubuntu/" \
+  --mirror-chroot-security "http://security.ubuntu.com/ubuntu/" \
+  --mirror-binary "http://archive.ubuntu.com/ubuntu/" \
+  --mirror-binary-security "http://security.ubuntu.com/ubuntu/" \
   --bootappend-live "boot=live components quiet" \
-  --syslinux-theme ubuntu \
+  --syslinux-theme live-build \
   --iso-volume "NEXUS-SERVER-OS"
 
 # Package lists (pinned via versions.lock when available)
@@ -65,10 +70,12 @@ if [ -d "$ROOT/build/iso/hooks" ]; then
   cp "$ROOT/build/iso/hooks/"* config/hooks/normal/ 2>/dev/null || true
 fi
 
-# Ubuntu noble lacks gfxboot-theme-ubuntu; provide an empty bootlogo tarball so
-# live-build's ubuntu-mode Check_package skips the unavailable package.
-mkdir -p config/includes.chroot/usr/share/gfxboot-theme-ubuntu
-tar czf config/includes.chroot/usr/share/gfxboot-theme-ubuntu/bootlogo.tar.gz -T /dev/null
+# Debian mode needs syslinux boot files; provide live-build's own bootloaders
+# from the host (runner has live-build installed) into the chroot.
+if [ -d /usr/share/live/build/bootloaders ]; then
+  mkdir -p config/includes.chroot/usr/share/live/build
+  cp -a /usr/share/live/build/bootloaders config/includes.chroot/usr/share/live/build/
+fi
 
 lb build
 
