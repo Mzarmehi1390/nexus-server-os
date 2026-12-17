@@ -40,10 +40,10 @@ if [ -f "$ROOT/os/packages/versions.lock" ]; then
 fi
 
 # Work around Ubuntu noble lacking syslinux-themes-ubuntu and gfxboot-theme-ubuntu:
-# build dummy .deb packages so live-build's Check_package sees them as installed,
-# and bundle live-build's own bootloader files + an empty gfxboot tarball.
-mkdir -p config/packages.chroot
+# Build dummy .deb packages, ship them into the chroot via includes.chroot,
+# and install them with a chroot hook (avoids live-build local-repo GPG signing).
 TMPD="$(mktemp -d)"
+mkdir -p config/includes.chroot/tmp
 # syslinux-themes-ubuntu dummy
 mkdir -p "$TMPD/st/DEBIAN" "$TMPD/st/usr/share/syslinux/themes/ubuntu/isolinux-live"
 cat > "$TMPD/st/DEBIAN/control" <<EOF
@@ -58,7 +58,7 @@ EOF
 if [ -d /usr/share/live/build/bootloaders/isolinux ]; then
   cp -a /usr/share/live/build/bootloaders/isolinux/. "$TMPD/st/usr/share/syslinux/themes/ubuntu/isolinux-live/"
 fi
-dpkg-deb --build "$TMPD/st" "config/packages.chroot/syslinux-themes-ubuntu_1.0_all.deb" >/dev/null
+dpkg-deb --build "$TMPD/st" "config/includes.chroot/tmp/syslinux-themes-ubuntu_1.0_all.deb" >/dev/null
 
 # gfxboot-theme-ubuntu dummy
 mkdir -p "$TMPD/gt/DEBIAN" "$TMPD/gt/usr/share/gfxboot-theme-ubuntu"
@@ -72,7 +72,7 @@ Maintainer: NEXUS <dev@nexus>
 Description: Dummy gfxboot theme (noble workaround)
 EOF
 tar czf "$TMPD/gt/usr/share/gfxboot-theme-ubuntu/bootlogo.tar.gz" -T /dev/null
-dpkg-deb --build "$TMPD/gt" "config/packages.chroot/gfxboot-theme-ubuntu_1.0_all.deb" >/dev/null
+dpkg-deb --build "$TMPD/gt" "config/includes.chroot/tmp/gfxboot-theme-ubuntu_1.0_all.deb" >/dev/null
 rm -rf "$TMPD"
 
 # Build web dashboard
@@ -96,8 +96,16 @@ if [ -d "$ROOT/os/overlay" ]; then
 fi
 
 # Hooks
+mkdir -p config/hooks/normal
+# Dummy package install hook (must run before 99-nexus)
+cat > config/hooks/normal/98-dummy-packages.chroot <<'HOOK'
+#!/bin/bash
+set -e
+dpkg -i /tmp/syslinux-themes-ubuntu_*.deb /tmp/gfxboot-theme-ubuntu_*.deb || true
+rm -f /tmp/syslinux-themes-ubuntu_*.deb /tmp/gfxboot-theme-ubuntu_*.deb
+HOOK
+chmod +x config/hooks/normal/98-dummy-packages.chroot
 if [ -d "$ROOT/build/iso/hooks" ]; then
-  mkdir -p config/hooks/normal
   cp "$ROOT/build/iso/hooks/"* config/hooks/normal/ 2>/dev/null || true
 fi
 
