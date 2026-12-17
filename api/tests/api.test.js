@@ -83,6 +83,74 @@ test('git routes require auth', async () => {
   server.close();
 });
 
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+
+test('git clone validation', async () => {
+  const app = createApp();
+  const server = app.listen(0);
+  await new Promise((r) => server.on('listening', r));
+  const login = await request(server, 'POST', '/api/auth/login', { username: 'admin', password: 'nexus' });
+  const token = login.body.token;
+  const res = await request(server, 'POST', '/api/git/clone', {}, token);
+  assert.strictEqual(res.status, 400);
+  server.close();
+});
+
+test('git pull validation', async () => {
+  const app = createApp();
+  const server = app.listen(0);
+  await new Promise((r) => server.on('listening', r));
+  const login = await request(server, 'POST', '/api/auth/login', { username: 'admin', password: 'nexus' });
+  const token = login.body.token;
+  const res = await request(server, 'POST', '/api/git/pull', {}, token);
+  assert.strictEqual(res.status, 400);
+  server.close();
+});
+
+test('git clone and pull local repo', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-git-'));
+  const src = path.join(tmp, 'src');
+  const clone = path.join(tmp, 'clone');
+  fs.mkdirSync(src);
+  execFileSync('git', ['init', '-q'], { cwd: src });
+  execFileSync('git', ['config', 'user.email', 't@t.com'], { cwd: src });
+  execFileSync('git', ['config', 'user.name', 't'], { cwd: src });
+  fs.writeFileSync(path.join(src, 'f.txt'), 'hi');
+  execFileSync('git', ['add', '.'], { cwd: src });
+  execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd: src });
+
+  const app = createApp();
+  const server = app.listen(0);
+  await new Promise((r) => server.on('listening', r));
+  const login = await request(server, 'POST', '/api/auth/login', { username: 'admin', password: 'nexus' });
+  const token = login.body.token;
+  const c = await request(server, 'POST', '/api/git/clone', { url: src, dest: clone }, token);
+  assert.strictEqual(c.status, 200);
+  assert.ok(fs.existsSync(path.join(clone, 'f.txt')));
+  const p = await request(server, 'POST', '/api/git/pull', { repo: clone }, token);
+  assert.strictEqual(p.status, 200);
+  server.close();
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+test('git clone injection is literal (no shell)', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-inj-'));
+  const dest = path.join(tmp, 'out');
+  const app = createApp();
+  const server = app.listen(0);
+  await new Promise((r) => server.on('listening', r));
+  const login = await request(server, 'POST', '/api/auth/login', { username: 'admin', password: 'nexus' });
+  const token = login.body.token;
+  // Attempt injection via url; should fail as git error, not execute shell.
+  const res = await request(server, 'POST', '/api/git/clone', { url: 'x; echo PWNED', dest }, token);
+  assert.notStrictEqual(res.status, 200);
+  server.close();
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
 test('deployment lifecycle', async () => {
   const app = createApp();
   const server = app.listen(0);
