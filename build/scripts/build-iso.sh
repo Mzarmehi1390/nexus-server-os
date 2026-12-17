@@ -28,6 +28,7 @@ lb config \
   --architecture "$LB_ARCH" \
   --archive-areas "main restricted universe multiverse" \
   --bootappend-live "boot=live components quiet" \
+  --syslinux-theme ubuntu \
   --iso-volume "NEXUS-SERVER-OS"
 
 # Package lists (pinned via versions.lock when available)
@@ -63,6 +64,11 @@ if [ -d "$ROOT/build/iso/hooks" ]; then
   mkdir -p config/hooks/normal
   cp "$ROOT/build/iso/hooks/"* config/hooks/normal/ 2>/dev/null || true
 fi
+
+# Ubuntu noble lacks gfxboot-theme-ubuntu; provide an empty bootlogo tarball so
+# live-build's ubuntu-mode Check_package skips the unavailable package.
+mkdir -p config/includes.chroot/usr/share/gfxboot-theme-ubuntu
+tar czf config/includes.chroot/usr/share/gfxboot-theme-ubuntu/bootlogo.tar.gz -T /dev/null
 
 lb build
 
