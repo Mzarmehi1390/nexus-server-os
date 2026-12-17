@@ -55,8 +55,22 @@ Architecture: all
 Maintainer: NEXUS <dev@nexus>
 Description: Dummy syslinux theme (noble workaround)
 EOF
-if [ -d /usr/share/live/build/bootloaders/isolinux ]; then
-  cp -a /usr/share/live/build/bootloaders/isolinux/. "$TMPD/st/usr/share/syslinux/themes/ubuntu/isolinux-live/"
+ISOLINUX_BIN="$(find /usr -name isolinux.bin 2>/dev/null | head -1)"
+VESAMENU="$(find /usr -name vesamenu.c32 2>/dev/null | head -1)"
+if [ -n "$ISOLINUX_BIN" ]; then cp "$ISOLINUX_BIN" "$TMPD/st/usr/share/syslinux/themes/ubuntu/isolinux-live/"; fi
+if [ -n "$VESAMENU" ]; then cp "$VESAMENU" "$TMPD/st/usr/share/syslinux/themes/ubuntu/isolinux-live/"; fi
+# Also copy any other available bootloader files from live-build if present
+for d in /usr/share/live/build/bootloaders/isolinux /usr/share/syslinux /usr/lib/syslinux/modules/bios /usr/lib/ISOLINUX; do
+  if [ -d "$d" ]; then cp -a "$d"/. "$TMPD/st/usr/share/syslinux/themes/ubuntu/isolinux-live/" 2>/dev/null || true; fi
+done
+# Ensure live.cfg.in exists (fallback minimal template)
+if [ ! -f "$TMPD/st/usr/share/syslinux/themes/ubuntu/isolinux-live/live.cfg.in" ]; then
+  cat > "$TMPD/st/usr/share/syslinux/themes/ubuntu/isolinux-live/live.cfg.in" <<'EOF'
+label live
+  menu label ^Live
+  kernel @KERNEL@
+  append @LB_BOOTAPPEND_LIVE@ initrd=@INITRD@
+EOF
 fi
 dpkg-deb --build "$TMPD/st" "config/includes.chroot/tmp/syslinux-themes-ubuntu_1.0_all.deb" >/dev/null
 
