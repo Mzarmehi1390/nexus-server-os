@@ -33,6 +33,20 @@ mkdir -p config/package-lists
 cp "$ROOT/os/packages/common.list.chroot" config/package-lists/ 2>/dev/null || true
 cp "$ROOT/os/packages/server.list.chroot" config/package-lists/ 2>/dev/null || true
 
+# Build web dashboard
+if [ -d "$ROOT/web" ]; then
+  (cd "$ROOT/web" && npm ci && npm run build)
+  mkdir -p config/includes.chroot/var/www/nexus
+  cp -a "$ROOT/web/dist/." config/includes.chroot/var/www/nexus/
+fi
+
+# Bundle API
+if [ -d "$ROOT/api" ]; then
+  mkdir -p config/includes.chroot/opt/nexus/api
+  cp -a "$ROOT/api/src" config/includes.chroot/opt/nexus/api/
+  cp "$ROOT/api/package.json" config/includes.chroot/opt/nexus/api/
+fi
+
 # Overlay
 if [ -d "$ROOT/os/overlay" ]; then
   mkdir -p config/includes.chroot
