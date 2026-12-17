@@ -23,17 +23,12 @@ command -v lb >/dev/null 2>&1 || { echo "live-build (lb) not found. Install live
 cd "$WORK"
 rm -rf config
 lb config \
-  --mode debian \
+  --mode ubuntu \
   --distribution noble \
   --architecture "$LB_ARCH" \
   --archive-areas "main restricted universe multiverse" \
-  --mirror-bootstrap "http://archive.ubuntu.com/ubuntu/" \
-  --mirror-chroot "http://archive.ubuntu.com/ubuntu/" \
-  --mirror-binary "http://archive.ubuntu.com/ubuntu/" \
-  --security false \
-  --volatile true \
   --bootappend-live "boot=live components quiet" \
-  --syslinux-theme live-build \
+  --syslinux-theme ubuntu \
   --iso-volume "NEXUS-SERVER-OS"
 
 # Package lists (pinned via versions.lock when available)
@@ -43,6 +38,42 @@ cp "$ROOT/os/packages/server.list.chroot" config/package-lists/ 2>/dev/null || t
 if [ -f "$ROOT/os/packages/versions.lock" ]; then
   cp "$ROOT/os/packages/versions.lock" config/package-lists/ 2>/dev/null || true
 fi
+
+# Work around Ubuntu noble lacking syslinux-themes-ubuntu and gfxboot-theme-ubuntu:
+# build dummy .deb packages so live-build's Check_package sees them as installed,
+# and bundle live-build's own bootloader files + an empty gfxboot tarball.
+mkdir -p config/packages.chroot
+TMPD="$(mktemp -d)"
+# syslinux-themes-ubuntu dummy
+mkdir -p "$TMPD/st/DEBIAN" "$TMPD/st/usr/share/syslinux/themes/ubuntu/isolinux-live"
+cat > "$TMPD/st/DEBIAN/control" <<EOF
+Package: syslinux-themes-ubuntu
+Version: 1.0
+Section: misc
+Priority: optional
+Architecture: all
+Maintainer: NEXUS <dev@nexus>
+Description: Dummy syslinux theme (noble workaround)
+EOF
+if [ -d /usr/share/live/build/bootloaders/isolinux ]; then
+  cp -a /usr/share/live/build/bootloaders/isolinux/. "$TMPD/st/usr/share/syslinux/themes/ubuntu/isolinux-live/"
+fi
+dpkg-deb --build "$TMPD/st" "config/packages.chroot/syslinux-themes-ubuntu_1.0_all.deb" >/dev/null
+
+# gfxboot-theme-ubuntu dummy
+mkdir -p "$TMPD/gt/DEBIAN" "$TMPD/gt/usr/share/gfxboot-theme-ubuntu"
+cat > "$TMPD/gt/DEBIAN/control" <<EOF
+Package: gfxboot-theme-ubuntu
+Version: 1.0
+Section: misc
+Priority: optional
+Architecture: all
+Maintainer: NEXUS <dev@nexus>
+Description: Dummy gfxboot theme (noble workaround)
+EOF
+tar czf "$TMPD/gt/usr/share/gfxboot-theme-ubuntu/bootlogo.tar.gz" -T /dev/null
+dpkg-deb --build "$TMPD/gt" "config/packages.chroot/gfxboot-theme-ubuntu_1.0_all.deb" >/dev/null
+rm -rf "$TMPD"
 
 # Build web dashboard
 if [ -d "$ROOT/web" ]; then
@@ -68,13 +99,6 @@ fi
 if [ -d "$ROOT/build/iso/hooks" ]; then
   mkdir -p config/hooks/normal
   cp "$ROOT/build/iso/hooks/"* config/hooks/normal/ 2>/dev/null || true
-fi
-
-# Debian mode needs syslinux boot files; provide live-build's own bootloaders
-# from the host (runner has live-build installed) into the chroot.
-if [ -d /usr/share/live/build/bootloaders ]; then
-  mkdir -p config/includes.chroot/usr/share/live/build
-  cp -a /usr/share/live/build/bootloaders config/includes.chroot/usr/share/live/build/
 fi
 
 lb build
