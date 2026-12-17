@@ -1,0 +1,20 @@
+#!/bin/bash
+# live-build chroot hook: NEXUS post-install configuration
+set -e
+chmod +x /usr/local/bin/nexus-firstboot.sh || true
+# install firstboot as a one-shot service
+cat > /etc/systemd/system/nexus-firstboot.service <<'UNIT'
+[Unit]
+Description=NEXUS first boot setup
+ConditionPathExists=!/var/lib/nexus/.firstboot-done
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nexus-firstboot.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl enable nexus-firstboot.service || true
