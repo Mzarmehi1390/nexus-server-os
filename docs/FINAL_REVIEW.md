@@ -26,6 +26,6 @@ Date: 2026-12-17
 - Deployment rollback restores previous running deployment.
 
 ## Remaining limitations
-- No real container runtime in sandbox; Docker integration is optional and untested here.
+- Container runtime integration is optional (NEXUS_CONTAINER_RUNTIME=docker) and tested with a fake Docker binary; a real Docker daemon is not available in this sandbox.
 - ISO build requires a capable Ubuntu build host.
 - Self-signed TLS by default.

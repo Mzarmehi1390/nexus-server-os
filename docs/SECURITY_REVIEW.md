@@ -19,4 +19,4 @@
 - CORS origin is restricted in production; wildcard only in dev.
 - No secret rotation or mTLS yet; shared secret is a baseline.
 - Self-signed certs require replacement with real certs for production.
-- Container runtime integration is optional and requires Docker daemon on host.
+- Container runtime integration is optional (NEXUS_CONTAINER_RUNTIME=docker) and requires a Docker daemon on the host; covered by tests using a fake Docker binary.

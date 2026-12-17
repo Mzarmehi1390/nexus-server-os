@@ -75,6 +75,8 @@ function makeRouter(store) {
   });
 
   router.delete('/:id', requireAuth, async (req, res) => {
+    const dep = await store.getDeployment(req.params.id);
+    if (dep && dep.containerId) stopContainer(dep.containerId);
     const ok = await store.deleteDeployment(req.params.id);
     if (!ok) return res.status(404).json({ error: 'not found' });
     await store.addAudit({ action: 'undeploy', id: req.params.id, by: req.user.username });
