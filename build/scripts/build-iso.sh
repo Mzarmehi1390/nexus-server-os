@@ -28,7 +28,7 @@ LB_BOOTSTRAP_INCLUDE="gnupg" lb config \
   --architecture "$LB_ARCH" \
   --archive-areas "main restricted universe multiverse" \
   --bootappend-live "boot=live components quiet" \
-  --syslinux-theme ubuntu \
+  --syslinux-theme live-build \
   --iso-volume "NEXUS-SERVER-OS"
 
 # Package lists (pinned via versions.lock when available)
@@ -39,42 +39,11 @@ if [ -f "$ROOT/os/packages/versions.lock" ]; then
   cp "$ROOT/os/packages/versions.lock" config/package-lists/ 2>/dev/null || true
 fi
 
-# Work around Ubuntu noble lacking syslinux-themes-ubuntu and gfxboot-theme-ubuntu:
-# Build dummy .deb packages, ship them into the chroot via includes.chroot,
-# and install them with a chroot hook (avoids live-build local-repo GPG signing).
+# Work around Ubuntu noble lacking gfxboot-theme-ubuntu:
+# Build a dummy .deb package and install it via a chroot hook so live-build's
+# Check_package sees it as installed and the empty bootlogo.tar.gz exists.
 TMPD="$(mktemp -d)"
 mkdir -p config/includes.chroot/tmp
-# syslinux-themes-ubuntu dummy
-mkdir -p "$TMPD/st/DEBIAN" "$TMPD/st/usr/share/syslinux/themes/ubuntu/isolinux-live"
-cat > "$TMPD/st/DEBIAN/control" <<EOF
-Package: syslinux-themes-ubuntu
-Version: 1.0
-Section: misc
-Priority: optional
-Architecture: all
-Maintainer: NEXUS <dev@nexus>
-Description: Dummy syslinux theme (noble workaround)
-EOF
-ISOLINUX_BIN="$(find /usr -name isolinux.bin 2>/dev/null | head -1)"
-VESAMENU="$(find /usr -name vesamenu.c32 2>/dev/null | head -1)"
-if [ -n "$ISOLINUX_BIN" ]; then cp "$ISOLINUX_BIN" "$TMPD/st/usr/share/syslinux/themes/ubuntu/isolinux-live/"; fi
-if [ -n "$VESAMENU" ]; then cp "$VESAMENU" "$TMPD/st/usr/share/syslinux/themes/ubuntu/isolinux-live/"; fi
-# Also copy any other available bootloader files from live-build if present
-for d in /usr/share/live/build/bootloaders/isolinux /usr/share/syslinux /usr/lib/syslinux/modules/bios /usr/lib/ISOLINUX; do
-  if [ -d "$d" ]; then cp -a "$d"/. "$TMPD/st/usr/share/syslinux/themes/ubuntu/isolinux-live/" 2>/dev/null || true; fi
-done
-# Ensure live.cfg.in exists (fallback minimal template)
-if [ ! -f "$TMPD/st/usr/share/syslinux/themes/ubuntu/isolinux-live/live.cfg.in" ]; then
-  cat > "$TMPD/st/usr/share/syslinux/themes/ubuntu/isolinux-live/live.cfg.in" <<'EOF'
-label live
-  menu label ^Live
-  kernel @KERNEL@
-  append @LB_BOOTAPPEND_LIVE@ initrd=@INITRD@
-EOF
-fi
-dpkg-deb --build "$TMPD/st" "config/includes.chroot/tmp/syslinux-themes-ubuntu_1.0_all.deb" >/dev/null
-
-# gfxboot-theme-ubuntu dummy
 mkdir -p "$TMPD/gt/DEBIAN" "$TMPD/gt/usr/share/gfxboot-theme-ubuntu"
 cat > "$TMPD/gt/DEBIAN/control" <<EOF
 Package: gfxboot-theme-ubuntu
@@ -111,12 +80,11 @@ fi
 
 # Hooks
 mkdir -p config/hooks
-# Dummy package install hook (must run before 99-nexus)
 cat > config/hooks/98-dummy-packages.chroot <<'HOOK'
 #!/bin/bash
 set -e
-dpkg -i /tmp/syslinux-themes-ubuntu_*.deb /tmp/gfxboot-theme-ubuntu_*.deb || true
-rm -f /tmp/syslinux-themes-ubuntu_*.deb /tmp/gfxboot-theme-ubuntu_*.deb
+dpkg -i /tmp/gfxboot-theme-ubuntu_*.deb || true
+rm -f /tmp/gfxboot-theme-ubuntu_*.deb
 HOOK
 chmod +x config/hooks/98-dummy-packages.chroot
 if [ -d "$ROOT/build/iso/hooks" ]; then
