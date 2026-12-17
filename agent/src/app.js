@@ -14,16 +14,12 @@ function safeCompare(a, b) {
 }
 
 function authMiddleware(req, res, next) {
-  if (!AGENT_SECRET) return next(); // dev mode only
+  if (!AGENT_SECRET) {
+    if (process.env.NODE_ENV === 'production') return res.status(503).json({ error: 'agent secret not configured' });
+    return next(); // dev mode only
+  }
   const token = req.headers['x-nexus-agent-token'];
   if (!safeCompare(token, AGENT_SECRET)) return res.status(401).json({ error: 'unauthorized' });
-  next();
-}
-
-function validateBody(req, res, next) {
-  if (req.method === 'POST' && req.is('application/json') === false && req.headers['content-length'] !== '0') {
-    // allow empty
-  }
   next();
 }
 
@@ -70,8 +66,8 @@ function createApp() {
 
   app.post('/update', (req, res) => {
     try {
-      const out1 = execFileSync('apt-get', ['update'], { encoding: 'utf8', timeout: 300000 });
-      const out2 = execFileSync('apt-get', ['upgrade', '-y'], { encoding: 'utf8', timeout: 600000 });
+      const out1 = execFileSync('sudo', ['apt-get', 'update'], { encoding: 'utf8', timeout: 300000 });
+      const out2 = execFileSync('sudo', ['apt-get', 'upgrade', '-y'], { encoding: 'utf8', timeout: 600000 });
       res.json({ ok: true, output: out1 + out2 });
     } catch (e) {
       res.status(500).json({ error: e.message, output: e.stdout });

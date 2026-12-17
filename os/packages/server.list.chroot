@@ -1,5 +1,6 @@
 # Server profile packages
 docker.io
+containerd
 podman
 nginx
 postgresql

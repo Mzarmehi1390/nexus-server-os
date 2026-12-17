@@ -17,6 +17,22 @@ function loadRoutes(mod, store) {
   return typeof mod === 'function' ? mod(store) : mod;
 }
 
+function parseCorsOrigin() {
+  const raw = process.env.CORS_ORIGIN;
+  const isProd = process.env.NODE_ENV === 'production';
+  if (!raw || raw.trim() === '') {
+    // No wildcard in production; default to same-origin only (no CORS).
+    return isProd ? false : '*';
+  }
+  const trimmed = raw.trim();
+  if (trimmed === '*') {
+    return isProd ? false : '*';
+  }
+  const parts = trimmed.split(',').map((s) => s.trim()).filter(Boolean);
+  if (parts.length === 1) return parts[0];
+  return parts;
+}
+
 function createApp(store) {
   if (!store) {
     const { createStore } = require('./storeFactory');
@@ -25,7 +41,7 @@ function createApp(store) {
   const app = express();
   app.locals.store = store;
 
-  app.use(cors({ origin: process.env.CORS_ORIGIN || '*' }));
+  app.use(cors({ origin: parseCorsOrigin(), credentials: false }));
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');

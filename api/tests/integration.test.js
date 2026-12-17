@@ -76,6 +76,7 @@ test('api auth flow with postgres store', async () => {
 });
 
 test('deployment health check and rollback', async () => {
+  const net = require('node:net');
   const store = await makePgStore();
   const app = createApp(store);
   const server = app.listen(0);
@@ -83,17 +84,24 @@ test('deployment health check and rollback', async () => {
   const login = await request(server, 'POST', '/api/auth/login', { username: 'admin', password: 'nexus' });
   const token = login.body.token;
 
-  const ok = await request(server, 'POST', '/api/deployments', { name: 'web', image: 'nginx:latest' }, token);
+  // Healthy target: a listening TCP port.
+  const probe = net.createServer((s) => s.end());
+  await new Promise((r) => probe.listen(0, r));
+  const healthyPort = probe.address().port;
+
+  const ok = await request(server, 'POST', '/api/deployments', { name: 'web', image: 'nginx:latest', port: healthyPort }, token);
   assert.strictEqual(ok.status, 201);
   assert.strictEqual(ok.body.status, 'running');
 
-  const fail = await request(server, 'POST', '/api/deployments', { name: 'web', image: 'nginx:fail' }, token);
+  // Unhealthy target: closed port.
+  const fail = await request(server, 'POST', '/api/deployments', { name: 'web', image: 'nginx:latest', port: 1 }, token);
   assert.strictEqual(fail.status, 502);
 
   const list = await request(server, 'GET', '/api/deployments', null, token);
   const running = list.body.filter((d) => d.status === 'running');
   assert.ok(running.length >= 1);
 
+  probe.close();
   server.close();
 });
 

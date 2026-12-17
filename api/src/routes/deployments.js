@@ -1,10 +1,7 @@
 const express = require('express');
 
-async function healthCheck(dep) {
-  // Simulated health check: images containing "fail" are considered unhealthy.
-  if (String(dep.image).includes('fail')) return false;
-  return true;
-}
+const { healthCheck } = require('../healthCheck');
+const { runContainer, stopContainer, isDockerAvailable } = require('../containerRuntime');
 
 function makeRouter(store) {
   const router = express.Router();
@@ -23,8 +20,21 @@ function makeRouter(store) {
     const previousId = existing.length ? existing[existing.length - 1].id : null;
 
     const id = `dep-${Date.now()}`;
-    const dep = { id, name, image, port: port || 8080, healthUrl: healthUrl || null, status: 'deploying', previousId, createdAt: new Date().toISOString() };
+    const dep = { id, name, image, port: port || 8080, healthUrl: healthUrl || null, status: 'deploying', previousId, createdAt: new Date().toISOString(), containerId: null };
     await store.createDeployment(dep);
+
+    // Optional container runtime integration (enabled via NEXUS_CONTAINER_RUNTIME=docker).
+    if (process.env.NEXUS_CONTAINER_RUNTIME === 'docker' && isDockerAvailable()) {
+      try {
+        dep.containerId = runContainer({ image, name: id, port: dep.port });
+        await store.updateDeployment(dep);
+      } catch (e) {
+        dep.status = 'failed';
+        await store.updateDeployment(dep);
+        await store.addAudit({ action: 'deploy', name, image, by: req.user.username, result: 'container-start-failed' });
+        return res.status(502).json({ error: 'container start failed', details: e.message });
+      }
+    }
 
     const healthy = await healthCheck(dep);
     if (healthy) {
@@ -35,6 +45,7 @@ function makeRouter(store) {
     }
 
     // rollback
+    if (dep.containerId) stopContainer(dep.containerId);
     dep.status = 'failed';
     await store.updateDeployment(dep);
     if (previousId) {
@@ -51,6 +62,7 @@ function makeRouter(store) {
   router.post('/:id/rollback', requireAuth, async (req, res) => {
     const dep = await store.getDeployment(req.params.id);
     if (!dep) return res.status(404).json({ error: 'not found' });
+    if (dep.containerId) stopContainer(dep.containerId);
     if (!dep.previousId) return res.status(400).json({ error: 'no previous version' });
     const prev = await store.getDeployment(dep.previousId);
     if (!prev) return res.status(404).json({ error: 'previous not found' });

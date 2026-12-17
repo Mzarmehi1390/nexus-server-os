@@ -14,8 +14,9 @@
 
 ## Remaining risks
 
-- Agent still runs as root; recommend a dedicated user with sudoers for specific commands.
-- Deployment health checks are simulated; integrate real container health probes.
-- CORS origin is permissive; set `CORS_ORIGIN` in production.
+- Agent now runs as dedicated `nexus-agent` user with least-privilege sudoers (see os/overlay).
+- Deployment health checks are real HTTP/TCP probes (see api/src/healthCheck.js).
+- CORS origin is restricted in production; wildcard only in dev.
 - No secret rotation or mTLS yet; shared secret is a baseline.
 - Self-signed certs require replacement with real certs for production.
+- Container runtime integration is optional and requires Docker daemon on host.

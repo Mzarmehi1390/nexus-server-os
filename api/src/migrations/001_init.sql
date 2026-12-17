@@ -11,6 +11,9 @@ CREATE TABLE IF NOT EXISTS deployments (
   image TEXT NOT NULL,
   port INTEGER NOT NULL DEFAULT 8080,
   status TEXT NOT NULL DEFAULT 'pending',
+  health_url TEXT,
+  previous_id TEXT,
+  container_id TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

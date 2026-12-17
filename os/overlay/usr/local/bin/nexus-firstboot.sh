@@ -1,10 +1,17 @@
 #!/bin/bash
 # NEXUS first-boot setup
 set -e
+# Dedicated agent user (least privilege)
+if ! id -u nexus-agent >/dev/null 2>&1; then
+  useradd --system --home /opt/nexus/agent --shell /usr/sbin/nologin nexus-agent
+fi
+chown -R nexus-agent:nexus-agent /opt/nexus/agent /var/log/nexus 2>/dev/null || true
+chmod 0440 /etc/sudoers.d/nexus-agent 2>/dev/null || true
 mkdir -p /var/log/nexus
 # Enable services
 systemctl enable --now ssh
 systemctl enable --now docker || true
+systemctl enable --now containerd || true
 systemctl enable --now nexus-agent
 # TLS cert (self-signed if missing)
 mkdir -p /etc/nexus/tls

@@ -22,7 +22,7 @@ Requires a capable build host. See BUILD.md.
 ```
 npm test
 ```
-Runs build tests, API tests (11), and agent tests (3).
+Runs build tests, API tests (including health check and CORS tests), and agent tests (3).
 
 ## Web
 ```

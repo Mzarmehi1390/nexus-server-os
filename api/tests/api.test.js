@@ -152,12 +152,16 @@ test('git clone injection is literal (no shell)', async () => {
 });
 
 test('deployment lifecycle', async () => {
+  const net = require('node:net');
+  const probe = net.createServer((s) => s.end());
+  await new Promise((r) => probe.listen(0, r));
+  const port = probe.address().port;
   const app = createApp();
   const server = app.listen(0);
   await new Promise((r) => server.on('listening', r));
   const login = await request(server, 'POST', '/api/auth/login', { username: 'admin', password: 'nexus' });
   const token = login.body.token;
-  const create = await request(server, 'POST', '/api/deployments', { name: 'web', image: 'nginx:latest' }, token);
+  const create = await request(server, 'POST', '/api/deployments', { name: 'web', image: 'nginx:latest', port }, token);
   assert.strictEqual(create.status, 201);
   const id = create.body.id;
   const list = await request(server, 'GET', '/api/deployments', null, token);
@@ -166,4 +170,5 @@ test('deployment lifecycle', async () => {
   const del = await request(server, 'DELETE', `/api/deployments/${id}`, null, token);
   assert.strictEqual(del.status, 204);
   server.close();
+  probe.close();
 });
