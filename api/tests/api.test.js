@@ -74,6 +74,15 @@ test('system status with token', async () => {
   server.close();
 });
 
+test('git routes require auth', async () => {
+  const app = createApp();
+  const server = app.listen(0);
+  await new Promise((r) => server.on('listening', r));
+  const res = await request(server, 'POST', '/api/git/pull', { repo: '/tmp' });
+  assert.strictEqual(res.status, 401);
+  server.close();
+});
+
 test('deployment lifecycle', async () => {
   const app = createApp();
   const server = app.listen(0);

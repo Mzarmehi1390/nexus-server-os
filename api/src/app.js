@@ -6,6 +6,7 @@ const authRoutes = require('./routes/auth');
 const systemRoutes = require('./routes/system');
 const deploymentRoutes = require('./routes/deployments');
 const fileRoutes = require('./routes/files');
+const gitRoutes = require('./routes/git');
 
 function createApp() {
   const app = express();
@@ -19,6 +20,7 @@ function createApp() {
   app.use('/api/system', systemRoutes);
   app.use('/api/deployments', deploymentRoutes);
   app.use('/api/files', fileRoutes);
+  app.use('/api/git', gitRoutes);
 
   // error handler
   app.use((err, req, res, next) => {
