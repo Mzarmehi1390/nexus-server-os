@@ -96,17 +96,17 @@ if [ -d "$ROOT/os/overlay" ]; then
 fi
 
 # Hooks
-mkdir -p config/hooks/normal
+mkdir -p config/hooks
 # Dummy package install hook (must run before 99-nexus)
-cat > config/hooks/normal/98-dummy-packages.chroot <<'HOOK'
+cat > config/hooks/98-dummy-packages.chroot <<'HOOK'
 #!/bin/bash
 set -e
 dpkg -i /tmp/syslinux-themes-ubuntu_*.deb /tmp/gfxboot-theme-ubuntu_*.deb || true
 rm -f /tmp/syslinux-themes-ubuntu_*.deb /tmp/gfxboot-theme-ubuntu_*.deb
 HOOK
-chmod +x config/hooks/normal/98-dummy-packages.chroot
+chmod +x config/hooks/98-dummy-packages.chroot
 if [ -d "$ROOT/build/iso/hooks" ]; then
-  cp "$ROOT/build/iso/hooks/"* config/hooks/normal/ 2>/dev/null || true
+  cp "$ROOT/build/iso/hooks/"* config/hooks/ 2>/dev/null || true
 fi
 
 lb build
