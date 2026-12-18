@@ -62,10 +62,25 @@ esac
 echo "Booting $IMG with ${QEMU[0]} (firmware: $CODE)"
 timeout "$TIMEOUT" "${QEMU[@]}" "${FW_ARGS[@]}" \
   -drive "file=$IMG,format=raw,if=virtio" \
-  -nographic -serial "file:$LOG" -no-reboot 2>>"$LOG" || true
+  -nographic -serial "file:$LOG" -no-reboot 2>>"$LOG" &
+QPID=$!
+PASSED=0
+for ((i = 0; i < TIMEOUT; i += 5)); do
+  sleep 5
+  if grep -Eiq 'systemd\[1\]:|login:|Reached target' "$LOG" 2>/dev/null; then
+    PASSED=1
+    break
+  fi
+  if grep -qi 'Kernel panic' "$LOG" 2>/dev/null; then
+    break
+  fi
+  kill -0 "$QPID" 2>/dev/null || break
+done
+kill "$QPID" 2>/dev/null || true
+wait "$QPID" 2>/dev/null || true
 
 echo "Boot log: $LOG ($(wc -c < "$LOG" 2>/dev/null || echo 0) bytes)"
-if grep -Eiq 'login:|systemd\[1\]:|Ubuntu|NEXUS' "$LOG"; then
+if [ "$PASSED" = "1" ]; then
   echo "Image boot verification: PASS"
   exit 0
 fi

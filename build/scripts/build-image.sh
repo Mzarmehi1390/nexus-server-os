@@ -77,7 +77,7 @@ done
 if [ "$ARCH" = "arm64" ]; then
   PKGS=$(echo "$PKGS" | sed -e 's/grub-pc-bin//g' -e 's/grub-efi-amd64-bin//g' -e 's/shim-signed//g')
 fi
-chroot "$MNT" bash -c "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends linux-generic grub2-common grub-common $GRUB_PKGS systemd openssh-server $PKGS"
+chroot "$MNT" bash -c "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends linux-generic initramfs-tools grub2-common grub-common $GRUB_PKGS systemd openssh-server $PKGS"
 
 # Node.js 20 runtime (verified with SHASUMS256.txt).
 NODE_TMP="$(mktemp -d)"
@@ -139,7 +139,9 @@ UUID=$ROOT_UUID / ext4 errors=remount-ro 0 1
 UUID=$BOOT_UUID /boot/efi vfat defaults 0 1
 EOF
 
-chroot "$MNT" update-initramfs -u -k all || true
+# Include disk/filesystem drivers in the initramfs for virtio/QEMU and bare metal.
+mkdir -p "$MNT/etc/initramfs-tools"
+printf '%s\n' virtio_blk virtio_pci virtio_mmio virtio_scsi sd_mod ext4 >> "$MNT/etc/initramfs-tools/modules"
 
 # Serial console for headless/QEMU boot verification.
 if [ "$ARCH" = "arm64" ]; then CONSOLE="console=ttyAMA0,115200"; else CONSOLE="console=ttyS0,115200"; fi
@@ -148,8 +150,9 @@ touch "$MNT/etc/default/grub"
 if grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=' "$MNT/etc/default/grub"; then
   sed -i "s|^GRUB_CMDLINE_LINUX_DEFAULT=.*|GRUB_CMDLINE_LINUX_DEFAULT=\"quiet $CONSOLE\"|" "$MNT/etc/default/grub"
 else
-  echo "GRUB_CMDLINE_LINUX_DEFAULT=\"quiet $CONSOLE\"" >> "$MNT/etc/default/grub"
+  echo "GRUB_CMDLINE_LINUX_DEFAULT=\"quiet rootwait $CONSOLE\"" >> "$MNT/etc/default/grub"
 fi
+sed -i "s|^GRUB_CMDLINE_LINUX_DEFAULT=\"\(.*\)\"|GRUB_CMDLINE_LINUX_DEFAULT=\"\1 rootwait\"|" "$MNT/etc/default/grub" 2>/dev/null || true
 grep -q '^GRUB_CMDLINE_LINUX=' "$MNT/etc/default/grub" || echo 'GRUB_CMDLINE_LINUX=""' >> "$MNT/etc/default/grub"
 grep -q '^GRUB_TERMINAL=' "$MNT/etc/default/grub" || echo 'GRUB_TERMINAL="console serial"' >> "$MNT/etc/default/grub"
 grep -q '^GRUB_SERIAL_COMMAND=' "$MNT/etc/default/grub" || echo 'GRUB_SERIAL_COMMAND="serial --unit=0 --speed=115200"' >> "$MNT/etc/default/grub"
@@ -158,6 +161,10 @@ grep -q '^GRUB_SERIAL_COMMAND=' "$MNT/etc/default/grub" || echo 'GRUB_SERIAL_COM
 GRUBLOG="$OUT/build-debug-${ARCH}.log"
 mkdir -p "$OUT" "$MNT/boot/grub"
 {
+  echo "== update-initramfs =="
+  chroot "$MNT" update-initramfs -u -k all 2>&1 || true
+  echo "== initrd =="
+  ls -la "$MNT"/boot/initrd* 2>&1 || true
   echo "== update-grub =="
   chroot "$MNT" update-grub 2>&1 || true
   mkdir -p "$MNT/boot/efi/EFI"
