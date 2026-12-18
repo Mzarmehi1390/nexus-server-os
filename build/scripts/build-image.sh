@@ -155,20 +155,29 @@ grep -q '^GRUB_TERMINAL=' "$MNT/etc/default/grub" || echo 'GRUB_TERMINAL="consol
 grep -q '^GRUB_SERIAL_COMMAND=' "$MNT/etc/default/grub" || echo 'GRUB_SERIAL_COMMAND="serial --unit=0 --speed=115200"' >> "$MNT/etc/default/grub"
 
 # Generate grub.cfg, then install GRUB for UEFI.
-chroot "$MNT" update-grub || true
-mkdir -p "$MNT/boot/efi/EFI"
-if [ "$ARCH" = "x86_64" ]; then
-  chroot "$MNT" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --removable --no-nvram || true
-  chroot "$MNT" grub-install --target=i386-pc "$LOOP" || true
-else
-  chroot "$MNT" grub-install --target=arm64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --removable --no-nvram || true
-  if [ ! -f "$MNT/boot/efi/EFI/BOOT/BOOTAA64.EFI" ]; then
-    mkdir -p "$MNT/boot/efi/EFI/BOOT"
-    chroot "$MNT" grub-mkstandalone -O arm64-efi -o /boot/efi/EFI/BOOT/BOOTAA64.EFI "boot/grub/grub.cfg=/boot/grub/grub.cfg"
+GRUBLOG="$OUT/build-debug-${ARCH}.log"
+mkdir -p "$OUT"
+{
+  echo "== update-grub =="
+  chroot "$MNT" update-grub 2>&1 || true
+  mkdir -p "$MNT/boot/efi/EFI"
+  if [ "$ARCH" = "x86_64" ]; then
+    echo "== grub-install x86_64-efi =="
+    chroot "$MNT" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --removable --no-nvram 2>&1 || true
+    echo "== grub-install i386-pc =="
+    chroot "$MNT" grub-install --target=i386-pc "$LOOP" 2>&1 || true
+  else
+    echo "== grub-install arm64-efi =="
+    chroot "$MNT" grub-install --target=arm64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --removable --no-nvram 2>&1 || true
+    if [ ! -f "$MNT/boot/efi/EFI/BOOT/BOOTAA64.EFI" ]; then
+      echo "== grub-mkstandalone fallback =="
+      mkdir -p "$MNT/boot/efi/EFI/BOOT"
+      chroot "$MNT" grub-mkstandalone -O arm64-efi -o /boot/efi/EFI/BOOT/BOOTAA64.EFI "boot/grub/grub.cfg=/boot/grub/grub.cfg" 2>&1 || true
+    fi
   fi
-  cp -f "$MNT/boot/efi/EFI/BOOT/BOOTAA64.EFI" "$MNT/boot/efi/EFI/BOOT/BOOTAA64.EFI"
-fi
-ls -la "$MNT/boot/efi/EFI/BOOT" 2>/dev/null || true
+  echo "== ESP contents =="
+  find "$MNT/boot/efi" -maxdepth 3 -ls 2>&1 || true
+} | tee "$GRUBLOG"
 
 if [ -n "${SUDO_USER:-}" ] && [ "${SUDO_USER:-}" != "root" ]; then
   chown -R "$SUDO_USER":"$(id -gn "$SUDO_USER")" "$OUT" 2>/dev/null || true
