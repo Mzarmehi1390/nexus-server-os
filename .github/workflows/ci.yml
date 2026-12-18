@@ -198,12 +198,19 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y qemu-system-x86 qemu-utils
-      - name: Boot ISO
+      - name: Boot ISO and run smoke test
         env:
-          NEXUS_BOOT_TIMEOUT: '300'
+          NEXUS_BOOT_TIMEOUT: '420'
         run: |
           ISO=$(ls build/out/*.iso | head -1)
           ./build/scripts/boot-iso.sh x86_64 "$ISO"
+      - name: Upload ISO boot log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iso-boot-log
+          path: build/out/*.boot.log
+          if-no-files-found: ignore
 
   arm64:
     runs-on: ubuntu-24.04-arm
@@ -223,10 +230,10 @@ jobs:
             linux-image-generic xz-utils
       - name: Build ARM64 image
         run: sudo env "PATH=$PATH" ./build/scripts/build-image.sh arm64
-      - name: Boot ARM64 image
+      - name: Boot ARM64 image and run smoke test
         env:
-          NEXUS_BOOT_TIMEOUT: '300'
-        run: sudo env "PATH=$PATH" NEXUS_BOOT_TIMEOUT=300 ./build/scripts/boot-image.sh arm64 build/out/nexus-server-os-0.1.0-arm64.img
+          NEXUS_BOOT_TIMEOUT: '420'
+        run: sudo env "PATH=$PATH" NEXUS_BOOT_TIMEOUT=420 GITHUB_STEP_SUMMARY="$GITHUB_STEP_SUMMARY" ./build/scripts/boot-image.sh arm64 build/out/nexus-server-os-0.1.0-arm64.img
       - name: Upload boot log
         if: always()
         uses: actions/upload-artifact@v4
@@ -234,5 +241,6 @@ jobs:
           name: arm64-boot-log
           path: |
             build/out/*.boot.log
+            build/out/*.smoke.log
             build/out/*build-debug*.log
           if-no-files-found: ignore

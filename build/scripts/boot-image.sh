@@ -8,8 +8,9 @@ if [ -z "$IMG" ] || [ ! -f "$IMG" ]; then
   exit 2
 fi
 LOG="${IMG}.boot.log"
-rm -f "$LOG"
-TIMEOUT="${NEXUS_BOOT_TIMEOUT:-300}"
+SMOKE_LOG="${IMG}.smoke.log"
+rm -f "$LOG" "$SMOKE_LOG"
+TIMEOUT="${NEXUS_BOOT_TIMEOUT:-420}"
 VARS_TMP=""
 
 cleanup() { if [ -n "$VARS_TMP" ]; then rm -f "$VARS_TMP"; fi; }
@@ -64,28 +65,46 @@ timeout "$TIMEOUT" "${QEMU[@]}" "${FW_ARGS[@]}" \
   -drive "file=$IMG,format=raw,if=virtio" \
   -nographic -serial "file:$LOG" -no-reboot 2>>"$LOG" &
 QPID=$!
-PASSED=0
+
+RESULT=""
 for ((i = 0; i < TIMEOUT; i += 5)); do
   sleep 5
-  if grep -Eiq 'systemd\[1\]:|login:|Reached target' "$LOG" 2>/dev/null; then
-    PASSED=1
-    break
-  fi
-  if grep -qi 'Kernel panic' "$LOG" 2>/dev/null; then
-    break
-  fi
+  if grep -aq 'NEXUS-SMOKE-RESULT: PASS' "$LOG" 2>/dev/null; then RESULT="PASS"; break; fi
+  if grep -aq 'NEXUS-SMOKE-RESULT: FAIL' "$LOG" 2>/dev/null; then RESULT="FAIL"; break; fi
+  if grep -aqi 'Kernel panic' "$LOG" 2>/dev/null; then RESULT="PANIC"; break; fi
   kill -0 "$QPID" 2>/dev/null || break
 done
 kill "$QPID" 2>/dev/null || true
 wait "$QPID" 2>/dev/null || true
 
+grep -a 'NEXUS-SMOKE' "$LOG" > "$SMOKE_LOG" 2>/dev/null || true
+if [ -s "$SMOKE_LOG" ]; then
+  echo "Smoke results:"
+  cat "$SMOKE_LOG"
+else
+  echo "Smoke results: (none found in boot log)"
+fi
 echo "Boot log: $LOG ($(wc -c < "$LOG" 2>/dev/null || echo 0) bytes)"
-if [ "$PASSED" = "1" ]; then
+
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  {
+    echo "### NEXUS boot smoke test ($ARCH)"
+    echo
+    echo "- Result: **${RESULT:-TIMEOUT}**"
+    echo
+    echo '```'
+    if [ -s "$SMOKE_LOG" ]; then cat "$SMOKE_LOG"; else echo "No NEXUS-SMOKE lines found in boot log."; fi
+    echo '```'
+  } >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+fi
+
+if [ "$RESULT" = "PASS" ]; then
   echo "Image boot verification: PASS"
   exit 0
 fi
-echo "Image boot verification: FAIL" >&2
-SUMMARY=$(grep -v '^\s*$' "$LOG" 2>/dev/null | tail -n 5 | tr '\n' ' ' | sed 's/%/%25/g')
-echo "::error title=Image boot failed::${SUMMARY:-empty boot log}"
-tail -n 40 "$LOG" >&2 2>/dev/null || true
+echo "Image boot verification: FAIL (${RESULT:-TIMEOUT})" >&2
+SUMMARY=$( { [ -s "$SMOKE_LOG" ] && cat "$SMOKE_LOG"; } || grep -v '^\s*$' "$LOG" 2>/dev/null | tail -n 5 | tr '\n' ' ' )
+SUMMARY=$(echo "$SUMMARY" | tr '\n' ' ' | sed 's/%/%25/g')
+echo "::error title=Image boot smoke test failed::${SUMMARY:-empty boot log}"
+tail -n 60 "$LOG" >&2 2>/dev/null || true
 exit 1

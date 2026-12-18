@@ -16,7 +16,7 @@ test('build scripts exist and are executable', () => {
 });
 
 test('build scripts pass bash syntax check', () => {
-  for (const f of ['build/scripts/build-iso.sh', 'build/scripts/build-image.sh', 'build/scripts/generate-lock.sh', 'build/scripts/boot-iso.sh', 'build/scripts/boot-image.sh', 'os/overlay/usr/local/bin/nexus-firstboot.sh', 'os/overlay/usr/local/bin/nexus-secrets.sh']) {
+  for (const f of ['build/scripts/build-iso.sh', 'build/scripts/build-image.sh', 'build/scripts/generate-lock.sh', 'build/scripts/boot-iso.sh', 'build/scripts/boot-image.sh', 'os/overlay/usr/local/bin/nexus-firstboot.sh', 'os/overlay/usr/local/bin/nexus-secrets.sh', 'os/overlay/usr/local/bin/nexus-smoke-test.sh']) {
     execFileSync('bash', ['-n', path.join(ROOT, f)]);
   }
 });
@@ -25,6 +25,8 @@ test('overlay contains required files', () => {
   const required = [
     'os/overlay/etc/systemd/system/nexus-agent.service',
     'os/overlay/etc/systemd/system/nexus-api.service',
+    'os/overlay/etc/systemd/system/nexus-smoke-test.service',
+    'os/overlay/usr/local/bin/nexus-smoke-test.sh',
     'os/overlay/etc/sudoers.d/nexus',
     'os/overlay/etc/sudoers.d/nexus-agent',
     'os/overlay/etc/ssh/sshd_config.d/10-nexus-hardening.conf',

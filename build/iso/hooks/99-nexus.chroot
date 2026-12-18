@@ -18,3 +18,4 @@ RemainAfterExit=yes
 WantedBy=multi-user.target
 UNIT
 systemctl enable nexus-firstboot.service || true
+systemctl enable nexus-smoke-test.service || true

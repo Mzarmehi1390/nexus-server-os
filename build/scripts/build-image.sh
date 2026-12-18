@@ -129,7 +129,7 @@ RemainAfterExit=yes
 [Install]
 WantedBy=multi-user.target
 UNIT
-chroot "$MNT" systemctl enable nexus-firstboot.service || true
+chroot "$MNT" systemctl enable nexus-firstboot.service nexus-smoke-test.service || true
 
 # fstab
 ROOT_UUID=$(blkid -s UUID -o value "$ROOTP")

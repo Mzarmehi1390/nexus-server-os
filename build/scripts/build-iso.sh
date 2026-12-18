@@ -28,7 +28,7 @@ LB_BOOTSTRAP_INCLUDE="gnupg" lb config \
   --distribution noble \
   --architecture "$LB_ARCH" \
   --archive-areas "main restricted universe multiverse" \
-  --bootappend-live "boot=live components quiet" \
+  --bootappend-live "boot=live components quiet console=tty0 console=ttyS0,115200" \
   --syslinux-theme live-build \
   --initramfs live-boot \
   --initsystem systemd \

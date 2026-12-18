@@ -1,0 +1,14 @@
+[Unit]
+Description=NEXUS boot smoke test
+After=network-online.target nexus-firstboot.service
+Wants=network-online.target nexus-firstboot.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nexus-smoke-test.sh
+StandardOutput=journal+console
+StandardError=journal+console
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

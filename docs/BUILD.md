@@ -35,6 +35,7 @@ Boot check for raw images:
 - API and agent with their production `node_modules` under `/opt/nexus`.
 - Built dashboard under `/var/www/nexus` served by nginx behind TLS.
 - `nexus-firstboot.service` creates service users, secrets, the PostgreSQL role and database, and starts `nexus-api`, `nexus-agent`, nginx and timers.
+- `nexus-smoke-test.service` runs after first boot and checks API health, the agent service and the dashboard inside the VM.
 
 ## Reproducibility
 
@@ -60,7 +61,7 @@ Boot check for raw images:
 ./build/scripts/boot-iso.sh x86_64 build/out/nexus-server-os-<version>-amd64.iso
 ```
 
-Boots the ISO in QEMU and checks the boot log for a login or systemd prompt. Set `NEXUS_BOOT_TIMEOUT` to change the 240 second timeout.
+Boots the ISO in QEMU and waits for the in-guest smoke test. The smoke test (`nexus-smoke-test.service`) runs `curl` inside the VM and checks API health, the agent service and the dashboard page. Set `NEXUS_BOOT_TIMEOUT` to change the 420 second timeout.
 
 ## Lock verification
 
