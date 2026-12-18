@@ -5,7 +5,7 @@ set -euo pipefail
 ARCH="${1:-x86_64}"
 case "$ARCH" in
   x86_64) DEB_ARCH="amd64"; NODE_ARCH="x64"; QEMU=""; GRUB_PKGS="grub-pc-bin grub-efi-amd64-bin shim-signed";;
-  arm64)  DEB_ARCH="arm64"; NODE_ARCH="arm64"; QEMU=""; GRUB_PKGS="grub-efi-arm64-bin shim-signed";;
+  arm64)  DEB_ARCH="arm64"; NODE_ARCH="arm64"; QEMU=""; GRUB_PKGS="grub-efi-arm64-bin";;
   *) echo "Unsupported arch: $ARCH" >&2; exit 1 ;;
 esac
 
@@ -58,7 +58,7 @@ mount "$BOOT" "$MNT/boot/efi"
 
 MIRROR="http://archive.ubuntu.com/ubuntu"
 [ "$DEB_ARCH" = "arm64" ] && MIRROR="http://ports.ubuntu.com/ubuntu-ports"
-debootstrap --arch="$DEB_ARCH" noble "$MNT" "$MIRROR"
+debootstrap --arch="$DEB_ARCH" --components=main,restricted,universe,multiverse noble "$MNT" "$MIRROR"
 
 # Mount pseudo filesystems for chroot package installation.
 for d in dev proc sys; do mount --bind "/$d" "$MNT/$d"; done
@@ -75,7 +75,7 @@ for list in common server desktop; do
 done
 # Filter arch-specific packages that do not exist on arm64.
 if [ "$ARCH" = "arm64" ]; then
-  PKGS=$(echo "$PKGS" | sed -e 's/grub-pc-bin//g' -e 's/grub-efi-amd64-bin//g')
+  PKGS=$(echo "$PKGS" | sed -e 's/grub-pc-bin//g' -e 's/grub-efi-amd64-bin//g' -e 's/shim-signed//g')
 fi
 chroot "$MNT" bash -c "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends linux-generic $GRUB_PKGS systemd openssh-server $PKGS"
 
