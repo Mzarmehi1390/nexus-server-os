@@ -30,6 +30,7 @@ LB_BOOTSTRAP_INCLUDE="gnupg" lb config \
   --bootappend-live "boot=live components quiet" \
   --syslinux-theme live-build \
   --initramfs live-boot \
+  --initsystem systemd \
   --iso-volume "NEXUS-SERVER-OS"
 
 # Provide real (dereferenced) isolinux bootloaders so live-build's chroot
