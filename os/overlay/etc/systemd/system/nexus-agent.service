@@ -11,8 +11,15 @@ ExecStart=/usr/local/bin/nexus-agent
 Restart=on-failure
 RestartSec=5
 Environment=NEXUS_API_URL=http://127.0.0.1:8443
-# Least-privilege: agent may run only allowlisted sudo commands.
-NoNewPrivileges=false
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/log/nexus /opt/nexus/agent
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
 
 [Install]
 WantedBy=multi-user.target

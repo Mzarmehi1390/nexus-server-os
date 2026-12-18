@@ -1,7 +1,7 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, requireRole } = require('../middleware/auth');
 
 function makeRouter(store) {
   const router = express.Router();
@@ -27,7 +27,7 @@ function makeRouter(store) {
     }
   });
 
-  router.post('/mkdir', requireAuth, (req, res) => {
+  router.post('/mkdir', requireAuth, requireRole(['admin','operator']), (req, res) => {
     const { path: p } = req.body || {};
     if (!p || typeof p !== 'string') return res.status(400).json({ error: 'path required' });
     try {

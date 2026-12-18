@@ -13,6 +13,23 @@ class PostgresStore {
     await this.pool.query('INSERT INTO users (username, password_hash, role) VALUES ($1,$2,$3)', [username, passwordHash, role]);
     return { username, passwordHash, role };
   }
+  async updateUserPassword(username, passwordHash) {
+    const r = await this.pool.query('UPDATE users SET password_hash=$2 WHERE username=$1', [username, passwordHash]);
+    return r.rowCount > 0;
+  }
+  async updateUserRole(username, role) {
+    const r = await this.pool.query('UPDATE users SET role=$2 WHERE username=$1', [username, role]);
+    return r.rowCount > 0;
+  }
+  async deleteUser(username) {
+    if (username === 'admin') return false;
+    const r = await this.pool.query('DELETE FROM users WHERE username=$1', [username]);
+    return r.rowCount > 0;
+  }
+  async listUsers() {
+    const r = await this.pool.query('SELECT username, role FROM users ORDER BY username');
+    return r.rows.map((row) => ({ username: row.username, role: row.role }));
+  }
   async listDeployments() {
     const r = await this.pool.query('SELECT id,name,image,port,status,health_url,previous_id,container_id,created_at FROM deployments ORDER BY created_at DESC');
     return r.rows.map((row) => this._map(row));
@@ -55,6 +72,38 @@ class PostgresStore {
   async listAudit() {
     const r = await this.pool.query('SELECT ts, details FROM audit_log ORDER BY id DESC LIMIT 100');
     return r.rows.map((row) => ({ ts: row.ts, ...row.details }));
+  }
+  async addMetric(source, payload) {
+    await this.pool.query('INSERT INTO metrics (source, payload) VALUES ($1,$2)', [source, payload]);
+  }
+  async listMetrics(limit = 100) {
+    const r = await this.pool.query('SELECT ts, source, payload FROM metrics ORDER BY id DESC LIMIT $1', [limit]);
+    return r.rows.map((row) => ({ ts: row.ts, source: row.source, payload: row.payload }));
+  }
+  async addBackup(b) {
+    await this.pool.query('INSERT INTO backups (id, kind, path, size_bytes, status, target) VALUES ($1,$2,$3,$4,$5,$6)',
+      [b.id, b.kind || 'json', b.path || null, b.sizeBytes || null, b.status || 'ok', b.target || null]);
+    return b;
+  }
+  async listBackups() {
+    const r = await this.pool.query('SELECT id, created_at, kind, path, size_bytes, status, target FROM backups ORDER BY created_at DESC');
+    return r.rows.map((row) => ({ id: row.id, createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at, kind: row.kind, path: row.path, sizeBytes: row.size_bytes, status: row.status, target: row.target }));
+  }
+  async getBackup(id) {
+    const r = await this.pool.query('SELECT id, created_at, kind, path, size_bytes, status, target FROM backups WHERE id=$1', [id]);
+    if (!r.rows.length) return null;
+    const row = r.rows[0];
+    return { id: row.id, createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at, kind: row.kind, path: row.path, sizeBytes: row.size_bytes, status: row.status, target: row.target };
+  }
+  async getAlertConfig() {
+    const r = await this.pool.query('SELECT webhook_url, email, thresholds FROM alert_config ORDER BY id DESC LIMIT 1');
+    if (!r.rows.length) return { webhookUrl: null, email: null, thresholds: { memory: 90, loadMultiplier: 1 } };
+    const row = r.rows[0];
+    return { webhookUrl: row.webhook_url, email: row.email, thresholds: row.thresholds || {} };
+  }
+  async setAlertConfig(cfg) {
+    await this.pool.query('INSERT INTO alert_config (webhook_url, email, thresholds) VALUES ($1,$2,$3)', [cfg.webhookUrl || null, cfg.email || null, cfg.thresholds || {}]);
+    return this.getAlertConfig();
   }
 }
 

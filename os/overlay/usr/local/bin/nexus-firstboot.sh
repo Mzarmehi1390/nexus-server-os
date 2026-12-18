@@ -12,7 +12,13 @@ mkdir -p /var/log/nexus
 systemctl enable --now ssh
 systemctl enable --now docker || true
 systemctl enable --now containerd || true
+systemctl enable --now cockpit.socket || true
+systemctl enable --now smbd || true
+systemctl enable --now nfs-server || true
+systemctl enable --now avahi-daemon || true
 systemctl enable --now nexus-agent
+systemctl enable --now nexus-update.timer
+systemctl enable --now nexus-backup.timer
 # TLS cert (self-signed if missing)
 mkdir -p /etc/nexus/tls
 if [ ! -f /etc/nexus/tls/server.crt ]; then

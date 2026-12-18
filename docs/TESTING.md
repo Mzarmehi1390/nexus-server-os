@@ -12,7 +12,7 @@ cd agent && npm test
 
 ## Web
 ```
-cd web && npm run build
+cd web && npm test && npm run build
 ```
 
 ## ISO/Image
@@ -26,5 +26,5 @@ Runs build tests, API tests (including health check and CORS tests), and agent t
 
 ## Web
 ```
-cd web && npm run build
+cd web && npm test && npm run build
 ```

@@ -5,4 +5,8 @@ export default defineConfig({
   plugins: [react()],
   server: { port: 3000, host: '0.0.0.0' },
   build: { outDir: 'dist' },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+  },
 });

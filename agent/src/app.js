@@ -1,9 +1,13 @@
 const express = require('express');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
 
 const ALLOWED = new Set(['uptime', 'df', 'free']);
 const AGENT_SECRET = process.env.NEXUS_AGENT_SECRET || '';
+const AUDIT_LOG = process.env.NEXUS_AGENT_AUDIT_LOG || '/var/log/nexus/agent-audit.log';
+const MAX_LOG_BYTES = 5 * 1024 * 1024;
 
 function safeCompare(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string') return false;
@@ -13,14 +17,44 @@ function safeCompare(a, b) {
   return crypto.timingSafeEqual(ab, bb);
 }
 
+function audit(action, details) {
+  try {
+    const dir = path.dirname(AUDIT_LOG);
+    try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {}
+    // rotation
+    try {
+      const st = fs.statSync(AUDIT_LOG);
+      if (st.size >= MAX_LOG_BYTES) {
+        try { fs.renameSync(AUDIT_LOG, AUDIT_LOG + '.1'); } catch (e) {}
+      }
+    } catch (e) {}
+    const line = JSON.stringify({ ts: new Date().toISOString(), action, ...details }) + '\n';
+    fs.appendFileSync(AUDIT_LOG, line);
+  } catch (e) {}
+}
+
 function authMiddleware(req, res, next) {
   if (!AGENT_SECRET) {
     if (process.env.NODE_ENV === 'production') return res.status(503).json({ error: 'agent secret not configured' });
     return next(); // dev mode only
   }
   const token = req.headers['x-nexus-agent-token'];
-  if (!safeCompare(token, AGENT_SECRET)) return res.status(401).json({ error: 'unauthorized' });
+  if (!safeCompare(token, AGENT_SECRET)) {
+    audit('auth-failure', { ip: req.ip, path: req.path });
+    return res.status(401).json({ error: 'unauthorized' });
+  }
   next();
+}
+
+const SERVICES = ['ssh', 'docker', 'podman', 'nginx', 'postgresql', 'cockpit', 'nexus-agent', 'avahi-daemon', 'smbd', 'nfs-server'];
+
+function serviceStatus(name) {
+  try {
+    return execFileSync('systemctl', ['is-active', name], { encoding: 'utf8', timeout: 5000 }).trim() || 'unknown';
+  } catch (e) {
+    const msg = (e.stdout || '').toString().trim();
+    return msg || (e.code === 'ENOENT' ? 'unavailable' : 'unknown');
+  }
 }
 
 function createApp() {
@@ -53,11 +87,19 @@ function createApp() {
     });
   });
 
+  app.get('/services', (req, res) => {
+    res.json(SERVICES.map((name) => ({ name, status: serviceStatus(name) })));
+  });
+
   app.post('/exec', (req, res) => {
     const { cmd } = req.body || {};
-    if (typeof cmd !== 'string' || !ALLOWED.has(cmd)) return res.status(400).json({ error: 'command not allowed' });
+    if (typeof cmd !== 'string' || !ALLOWED.has(cmd)) {
+      audit('exec-denied', { cmd });
+      return res.status(400).json({ error: 'command not allowed' });
+    }
     try {
       const out = execFileSync(cmd, [], { encoding: 'utf8', timeout: 5000 });
+      audit('exec', { cmd, by: 'api' });
       res.json({ cmd, output: out });
     } catch (e) {
       res.status(500).json({ error: e.message });
@@ -65,11 +107,14 @@ function createApp() {
   });
 
   app.post('/update', (req, res) => {
+    audit('update-start', {});
     try {
       const out1 = execFileSync('sudo', ['apt-get', 'update'], { encoding: 'utf8', timeout: 300000 });
       const out2 = execFileSync('sudo', ['apt-get', 'upgrade', '-y'], { encoding: 'utf8', timeout: 600000 });
+      audit('update-ok', {});
       res.json({ ok: true, output: out1 + out2 });
     } catch (e) {
+      audit('update-fail', { error: e.message });
       res.status(500).json({ error: e.message, output: e.stdout });
     }
   });

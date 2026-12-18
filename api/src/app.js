@@ -12,6 +12,8 @@ const gitRoutes = require('./routes/git');
 const agentRoutes = require('./routes/agent');
 const backupRoutes = require('./routes/backup');
 const monitoringRoutes = require('./routes/monitoring');
+const usersRoutes = require('./routes/users');
+const tlsRoutes = require('./routes/tls');
 
 function loadRoutes(mod, store) {
   return typeof mod === 'function' ? mod(store) : mod;
@@ -65,6 +67,8 @@ function createApp(store) {
   app.use('/api/agent', loadRoutes(agentRoutes, store));
   app.use('/api/backup', loadRoutes(backupRoutes, store));
   app.use('/api/monitoring', loadRoutes(monitoringRoutes, store));
+  app.use('/api/users', loadRoutes(usersRoutes, store));
+  app.use('/api/tls', loadRoutes(tlsRoutes, store));
 
   app.use((err, req, res, next) => {
     console.error(err);

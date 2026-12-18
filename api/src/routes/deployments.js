@@ -5,13 +5,14 @@ const { runContainer, stopContainer, isDockerAvailable } = require('../container
 
 function makeRouter(store) {
   const router = express.Router();
-  const { requireAuth } = require('../middleware/auth');
+  const { requireAuth, requireRole } = require('../middleware/auth');
+  const OP = requireRole(['admin', 'operator']);
 
   router.get('/', requireAuth, async (req, res) => {
     res.json(await store.listDeployments());
   });
 
-  router.post('/', requireAuth, async (req, res) => {
+  router.post('/', requireAuth, OP, async (req, res) => {
     const { name, image, port, healthUrl } = req.body || {};
     if (!name || !image || typeof name !== 'string' || typeof image !== 'string') return res.status(400).json({ error: 'name and image required' });
     if (port !== undefined && (typeof port !== 'number' || port < 1 || port > 65535)) return res.status(400).json({ error: 'invalid port' });
@@ -59,7 +60,7 @@ function makeRouter(store) {
     res.status(502).json({ error: 'health check failed; rolled back', deployment: dep });
   });
 
-  router.post('/:id/rollback', requireAuth, async (req, res) => {
+  router.post('/:id/rollback', requireAuth, OP, async (req, res) => {
     const dep = await store.getDeployment(req.params.id);
     if (!dep) return res.status(404).json({ error: 'not found' });
     if (dep.containerId) stopContainer(dep.containerId);
@@ -74,7 +75,7 @@ function makeRouter(store) {
     res.json({ rolledBack: dep.id, restored: prev.id });
   });
 
-  router.delete('/:id', requireAuth, async (req, res) => {
+  router.delete('/:id', requireAuth, OP, async (req, res) => {
     const dep = await store.getDeployment(req.params.id);
     if (dep && dep.containerId) stopContainer(dep.containerId);
     const ok = await store.deleteDeployment(req.params.id);

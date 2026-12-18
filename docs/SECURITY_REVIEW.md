@@ -20,3 +20,12 @@
 - No secret rotation or mTLS yet; shared secret is a baseline.
 - Self-signed certs require replacement with real certs for production.
 - Container runtime integration is optional (NEXUS_CONTAINER_RUNTIME=docker) and requires a Docker daemon on the host; covered by tests using a fake Docker binary.
+
+## Hardening applied (latest)
+
+- RBAC roles: admin/operator/viewer; enforced on mutating routes.
+- Open registration disabled in production (admin-only); password change + policy added.
+- Agent audit log written to /var/log/nexus/agent-audit.log with rotation.
+- Agent service runs with NoNewPrivileges, ProtectSystem, PrivateTmp.
+- TLS provisioning supports self-signed, Let's Encrypt, custom certs with renewal hook.
+- Secret management baseline: env-based with rotation hooks; dev bypass blocked in production.

@@ -14,10 +14,15 @@ function requireAuth(req, res, next) {
 }
 
 function requireRole(role) {
+  const allowed = Array.isArray(role) ? role : [role];
   return (req, res, next) => {
-    if (!req.user || req.user.role !== role) return res.status(403).json({ error: 'forbidden' });
+    if (!req.user || !allowed.includes(req.user.role)) return res.status(403).json({ error: 'forbidden' });
     next();
   };
 }
 
-module.exports = { requireAuth, requireRole };
+function requireRoles(roles) {
+  return requireRole(roles);
+}
+
+module.exports = { requireAuth, requireRole, requireRoles };

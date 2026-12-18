@@ -4,6 +4,10 @@ const { migrate } = require('./db');
 const { createStore } = require('./storeFactory');
 
 async function main() {
+  const config = require('./config');
+  if (config.isProd && !process.env.JWT_SECRET) {
+    console.error('JWT_SECRET must be set in production'); process.exit(1);
+  }
   await migrate();
   const store = createStore();
   const app = createApp(store);

@@ -6,6 +6,12 @@ header { display: flex; justify-content: space-between; align-items: center; }
 input { margin: 0.25rem; padding: 0.5rem; }
 button { padding: 0.5rem 1rem; cursor: pointer; }
 .error { color: #ff6b6b; }
+.ok { color: #6bff9b; }
+.loading { color: #7aa2f7; font-style: italic; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 1rem 0; }
+.tabs button { background: #141a33; color: #e6e9f2; border: 1px solid #2a3355; }
+.tabs button.active { background: #7aa2f7; color: #0b1020; }
+nav.tabs button { padding: 0.25rem 0.5rem; }
 section { margin: 1.5rem 0; }
 ul { list-style: none; padding: 0; }
 li { background: #141a33; margin: 0.5rem 0; padding: 0.5rem; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; }

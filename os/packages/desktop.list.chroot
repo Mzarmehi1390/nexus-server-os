@@ -1,8 +1,11 @@
-# Desktop profile (optional)
+# Desktop profile (optional, lightweight)
 xfce4
-xfce4-goodies
-lightdm
-firefox
+xfce4-terminal
 thunar
+lightdm
+lightdm-gtk-greeter
 network-manager-gnome
-blueman
+xterm
+fonts-dejavu-core
+plymouth
+plymouth-themes

@@ -1,0 +1,6 @@
+Window.SetBackgroundTopColor(0.04, 0.06, 0.12);
+Window.SetBackgroundBottomColor(0.04, 0.06, 0.12);
+text = Image.Text("NEXUS SERVER OS", 1, 1, 1);
+sprite = Sprite(text);
+sprite.SetX(Window.GetWidth() / 2 - text.GetWidth() / 2);
+sprite.SetY(Window.GetHeight() / 2 - text.GetHeight() / 2);

@@ -1,0 +1,7 @@
+[Unit]
+Description=NEXUS Server OS Backup
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nexus-backup.sh
