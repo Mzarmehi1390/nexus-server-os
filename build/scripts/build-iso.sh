@@ -29,6 +29,7 @@ LB_BOOTSTRAP_INCLUDE="gnupg" lb config \
   --archive-areas "main restricted universe multiverse" \
   --bootappend-live "boot=live components quiet" \
   --syslinux-theme live-build \
+  --initramfs live-boot \
   --iso-volume "NEXUS-SERVER-OS"
 
 # Provide real (dereferenced) isolinux bootloaders so live-build's chroot
@@ -43,17 +44,8 @@ for f in isolinux.bin vesamenu.c32; do
     if [ -n "$src" ]; then cp -L "$src" "config/bootloaders/isolinux/$f"; fi
   fi
 done
-# Casper layout: drop live-build's live-boot template (which expects /live/vmlinuz)
-# and provide a casper-compatible menu entry referencing /casper/vmlinuz.
-rm -f config/bootloaders/isolinux/live.cfg.in
-mkdir -p config/bootloaders/isolinux
-cat > config/bootloaders/isolinux/live.cfg <<'EOF'
-label live
-	menu label ^Live (NEXUS)
-	menu default
-	kernel /casper/vmlinuz
-	append initrd=/casper/initrd.img boot=casper quiet
-EOF
+# Keep live-build's live-boot template (live.cfg.in) so the binary stage
+# can generate live.cfg; initramfs is live-boot so kernel lands in binary/live.
 
 # Package lists (pinned via versions.lock when available)
 mkdir -p config/package-lists
