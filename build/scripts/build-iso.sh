@@ -47,6 +47,13 @@ for f in isolinux.bin vesamenu.c32; do
 done
 # Keep live-build's live-boot template (live.cfg.in) so the binary stage
 # can generate live.cfg; initramfs is live-boot so kernel lands in binary/live.
+# Drop splash.svg.in to avoid requiring rsvg/librsvg2-bin at build time.
+rm -f config/bootloaders/isolinux/splash.svg.in
+
+# Work around runners lacking /usr/bin/rsvg (librsvg2-bin old binary name).
+if [ -f /usr/lib/live/build/lb_binary_syslinux ]; then
+  sed -i 's|if \[ ! -e /usr/bin/rsvg \]|if [ ! -e /usr/bin/rsvg ] \&\& false|' /usr/lib/live/build/lb_binary_syslinux
+fi
 
 # Package lists (pinned via versions.lock when available)
 mkdir -p config/package-lists
