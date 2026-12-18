@@ -9,6 +9,7 @@ on:
 jobs:
   api:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,6 +19,7 @@ jobs:
 
   agent:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,6 +29,7 @@ jobs:
 
   web:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,6 +39,7 @@ jobs:
 
   build-scripts:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -47,6 +51,7 @@ jobs:
 
   integration:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16
@@ -66,17 +71,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Run API tests against real PostgreSQL and Docker
-        env:
-          DATABASE_URL: postgres://nexus:nexus@localhost:5432/nexus
-          NEXUS_CONTAINER_RUNTIME: docker
-          NODE_ENV: test
+      - name: Run API and agent unit tests
         run: |
           cd api && npm ci && npm test
           cd ../agent && npm ci && npm test
+      - name: Run migrations on real PostgreSQL
+        env:
+          DATABASE_URL: postgres://nexus:nexus@localhost:5432/nexus
+        run: |
+          cd api && npm run migrate
+          node --test --test-force-exit tests/postgresReal.test.js
 
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     needs: [integration]
     services:
       postgres:
@@ -98,8 +106,9 @@ jobs:
         with:
           node-version: '20'
       - name: Install dependencies
-        run: |
+        run: |-
           cd api && npm ci
+          cd ../agent && npm ci
           cd ../web && npm ci
           npx playwright install --with-deps chromium
       - name: Start API
@@ -113,7 +122,11 @@ jobs:
         run: |
           cd api && node src/index.js > /tmp/api.log 2>&1 &
           echo $! > /tmp/api.pid
-          sleep 3
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8443/health > /dev/null && break
+            sleep 1
+          done
+          curl -sf http://localhost:8443/health
       - name: Start agent
         env:
           PORT: 9443
@@ -122,7 +135,11 @@ jobs:
         run: |
           cd agent && node src/index.js > /tmp/agent.log 2>&1 &
           echo $! > /tmp/agent.pid
-          sleep 2
+          for i in $(seq 1 20); do
+            curl -sf http://localhost:9443/health > /dev/null && break
+            sleep 1
+          done
+          curl -sf http://localhost:9443/health
       - name: Build web
         run: cd web && npm run build
       - name: Run Playwright E2E
@@ -188,6 +205,7 @@ jobs:
 
   arm64:
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

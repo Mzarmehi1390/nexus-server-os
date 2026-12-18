@@ -30,48 +30,81 @@ async function makePgStore() {
   const db = newDb();
   const { Pool } = db.adapters.createPg();
   const pool = new Pool();
-  const sql1 = fs.readFileSync(path.join(__dirname, '..', 'src', 'migrations', '001_init.sql'), 'utf8');
-  const sql2 = fs.readFileSync(path.join(__dirname, '..', 'src', 'migrations', '002_metrics_backups.sql'), 'utf8');
-  const sql3 = fs.readFileSync(path.join(__dirname, '..', 'src', 'migrations', '003_nodes_alerts.sql'), 'utf8');
-  await pool.query(sql1); await pool.query(sql2); await pool.query(sql3);
+  for (const f of ['001_init.sql', '002_metrics_backups.sql', '003_nodes_alerts.sql']) {
+    await pool.query(fs.readFileSync(path.join(__dirname, '..', 'src', 'migrations', f), 'utf8'));
+  }
   await seed(pool);
-  return new (require('../src/stores/postgres').PostgresStore)(pool);
+  return new PostgresStore(pool);
+}
+
+function listen(server) {
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+}
+
+function close(server) {
+  return new Promise((resolve) => {
+    if (!server) return resolve();
+    if (server.closeAllConnections) server.closeAllConnections();
+    server.close(() => resolve());
+  });
 }
 
 test('monitoring delivers alert to webhook and records history', async () => {
   const store = await makePgStore();
   const app = createApp(store);
-  const server = app.listen(0); await new Promise((r) => server.on('listening', r));
-  const login = await request(server, 'POST', '/api/auth/login', { username: 'admin', password: 'nexus' });
-  const token = login.body.token;
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((r) => server.on('listening', r));
 
-  // mock webhook
+  // Mock agent on an ephemeral port.
+  let agentRequests = 0;
+  const agentServer = http.createServer((req, res) => {
+    agentRequests++;
+    res.setHeader('content-type', 'application/json');
+    if (req.url === '/metrics') {
+      res.end(JSON.stringify({ cpuCount: 2, loadavg: [10, 10, 10], memory: { total: 100, free: 1, usedPercent: 99 } }));
+    } else if (req.url === '/services') {
+      res.end('[]');
+    } else {
+      res.statusCode = 404;
+      res.end('{}');
+    }
+  });
+  await listen(agentServer);
+
   let received = false;
-  const webhook = http.createServer((req, res) => { received = true; res.writeHead(204).end(); });
-  await new Promise((r) => webhook.listen(0, r));
-  const webhookPort = webhook.address().port;
-  await request(server, 'PUT', '/api/monitoring/alerts/config', { webhookUrl: `http://127.0.0.1:${webhookPort}/hook`, thresholds: { memory: 0, loadMultiplier: 0 } }, token);
+  let webhookCalls = 0;
+  const webhook = http.createServer((req, res) => {
+    webhookCalls++;
+    let d = '';
+    req.on('data', (c) => { d += c; });
+    req.on('end', () => { received = true; res.writeHead(204).end(); });
+  });
+  await listen(webhook);
 
-  // start agent on ephemeral port
-  const agentApp = require('../../agent/src/app').createApp();
-  const agentPort = 9456;
-  process.env.NEXUS_AGENT_PORT = String(agentPort);
-  const agentServer = agentApp.listen(agentPort);
-  await new Promise((r) => agentServer.on('listening', r));
+  const prevPort = process.env.NEXUS_AGENT_PORT;
+  process.env.NEXUS_AGENT_PORT = String(agentServer.address().port);
+  try {
+    const login = await request(server, 'POST', '/api/auth/login', { username: 'admin', password: 'nexus' });
+    const token = login.body.token;
 
-  const res = await request(server, 'GET', '/api/monitoring/metrics', null, token);
-  assert.strictEqual(res.status, 200);
-  assert.ok((res.body.alerts || []).length > 0);
+    await request(server, 'PUT', '/api/monitoring/alerts/config', { webhookUrl: `http://127.0.0.1:${webhook.address().port}/hook`, thresholds: { memory: 0, loadMultiplier: 0 } }, token);
 
-  // allow webhook async
-  await new Promise((r) => setTimeout(r, 100));
-  assert.strictEqual(received, true);
+    const res = await request(server, 'GET', '/api/monitoring/metrics', null, token);
+    assert.strictEqual(res.status, 200);
+    assert.ok((res.body.alerts || []).length > 0);
+    assert.strictEqual(webhookCalls, 1);
+    assert.strictEqual(received, true);
+    assert.strictEqual(agentRequests, 2);
 
-  const history = await request(server, 'GET', '/api/monitoring/alerts/history', null, token);
-  assert.ok(Array.isArray(history.body));
-  assert.ok(history.body.length >= 1);
-
-  agentServer.close();
-  webhook.close();
-  server.close();
+    const history = await request(server, 'GET', '/api/monitoring/alerts/history', null, token);
+    assert.ok(Array.isArray(history.body));
+    assert.ok(history.body.length >= 1);
+    assert.strictEqual(history.body[0].delivered, true);
+  } finally {
+    if (prevPort === undefined) delete process.env.NEXUS_AGENT_PORT;
+    else process.env.NEXUS_AGENT_PORT = prevPort;
+    await close(webhook);
+    await close(agentServer);
+    await close(server);
+  }
 });
