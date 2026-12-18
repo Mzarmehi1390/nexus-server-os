@@ -12,7 +12,7 @@ rm -f "$LOG"
 TIMEOUT="${NEXUS_BOOT_TIMEOUT:-300}"
 VARS_TMP=""
 
-cleanup() { [ -n "$VARS_TMP" ] && rm -f "$VARS_TMP"; }
+cleanup() { if [ -n "$VARS_TMP" ]; then rm -f "$VARS_TMP"; fi; }
 trap cleanup EXIT
 
 case "$ARCH" in
