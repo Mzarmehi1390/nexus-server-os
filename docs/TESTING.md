@@ -33,7 +33,7 @@ Requires a capable build host. See BUILD.md.
 - `e2e`: API, agent, web build, and Playwright smoke test.
 - `iso-build`: builds the x86_64 ISO and uploads the artifact.
 - `iso-boot`: boots the ISO in QEMU with `build/scripts/boot-iso.sh`.
-- `arm64`: API/agent tests and image script checks on `ubuntu-24.04-arm`.
+- `arm64`: API/agent tests, raw ARM64 image build, and QEMU UEFI boot check on `ubuntu-24.04-arm`.
 
 ## Full suite
 ```

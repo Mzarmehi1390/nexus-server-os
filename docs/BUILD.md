@@ -20,6 +20,22 @@ Output: `build/out/nexus-server-os-<version>-amd64.iso`
 sudo ./build/scripts/build-image.sh arm64
 ```
 
+Output: `build/out/nexus-server-os-<version>-arm64.img`
+
+Boot check for raw images:
+
+```
+./build/scripts/boot-image.sh arm64 build/out/nexus-server-os-<version>-arm64.img
+```
+
+## What the images contain
+
+- Ubuntu 24.04 base with server packages and the XFCE desktop profile.
+- Node.js 20 runtime (verified with SHASUMS256.txt).
+- API and agent with their production `node_modules` under `/opt/nexus`.
+- Built dashboard under `/var/www/nexus` served by nginx behind TLS.
+- `nexus-firstboot.service` creates service users, secrets, the PostgreSQL role and database, and starts `nexus-api`, `nexus-agent`, nginx and timers.
+
 ## Reproducibility
 
 - Run `./build/scripts/generate-lock.sh` on a build host to pin package versions into `os/packages/versions.lock`.

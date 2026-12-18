@@ -139,7 +139,7 @@ function createApp() {
       if (fs.existsSync('/.snapshots') === false) fs.mkdirSync('/.snapshots', { recursive: true });
     } catch (e) {}
     try {
-      execFileSync('btrfs', ['subvolume', 'snapshot', '/', `/.snapshots/nexus-pre-update-${Date.now()}`], { encoding: 'utf8', timeout: 60000 });
+      execFileSync('sudo', ['-n', 'btrfs', 'subvolume', 'snapshot', '/', `/.snapshots/nexus-pre-update-${Date.now()}`], { encoding: 'utf8', timeout: 60000 });
     } catch (e) {}
     try {
       const out1 = execFileSync('sudo', ['apt-get', 'update'], { encoding: 'utf8', timeout: 300000 });

@@ -23,7 +23,7 @@ function makeRouter(store) {
       const args = ['/usr/local/bin/nexus-tls.sh', mode];
       if (mode === 'letsencrypt') { args.push(domain || '', email || ''); }
       try {
-        const out = execFileSync('bash', args, { encoding: 'utf8', timeout: 300000, env: { ...process.env, CERT_FILE: req.body.certFile, KEY_FILE: req.body.keyFile } });
+        const out = execFileSync('sudo', ['-n', 'bash', ...args], { encoding: 'utf8', timeout: 300000, env: { ...process.env, CERT_FILE: req.body.certFile, KEY_FILE: req.body.keyFile } });
         store.addAudit({ action: 'tls-provision', mode, by: req.user.username });
         res.json({ ok: true, output: out });
       } catch (e) {

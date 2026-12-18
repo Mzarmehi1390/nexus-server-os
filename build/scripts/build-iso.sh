@@ -7,11 +7,12 @@ export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(date +%s)}"
 
 ARCH="${1:-x86_64}"
 case "$ARCH" in
-  x86_64) LB_ARCH="amd64" ;;
-  arm64)  LB_ARCH="arm64" ;;
+  x86_64) LB_ARCH="amd64"; NODE_ARCH="x64" ;;
+  arm64)  LB_ARCH="arm64"; NODE_ARCH="arm64" ;;
   *) echo "Unsupported arch: $ARCH" >&2; exit 1 ;;
 esac
 
+NODE_VERSION="${NODE_VERSION:-20.19.0}"
 VERSION="${NEXUS_VERSION:-0.1.0}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK="$ROOT/build/work/iso-$LB_ARCH"
@@ -46,9 +47,6 @@ for f in isolinux.bin vesamenu.c32; do
     if [ -n "$src" ]; then cp -L "$src" "config/bootloaders/isolinux/$f"; fi
   fi
 done
-# Keep live-build's live-boot template (live.cfg.in) so the binary stage
-# can generate live.cfg; initramfs is live-boot so kernel lands in binary/live.
-# Drop splash.svg.in to avoid requiring rsvg/librsvg2-bin at build time.
 rm -f config/bootloaders/isolinux/splash.svg.in
 
 # Work around runners lacking /usr/bin/rsvg (librsvg2-bin old binary name).
@@ -56,17 +54,18 @@ if [ -f /usr/lib/live/build/lb_binary_syslinux ]; then
   sed -i 's|if \[ ! -e /usr/bin/rsvg \]|if [ ! -e /usr/bin/rsvg ] \&\& false|' /usr/lib/live/build/lb_binary_syslinux
 fi
 
-# Package lists (pinned via versions.lock when available)
+# Package lists: server profile plus the XFCE desktop profile.
 mkdir -p config/package-lists
-cp "$ROOT/os/packages/common.list.chroot" config/package-lists/ 2>/dev/null || true
-cp "$ROOT/os/packages/server.list.chroot" config/package-lists/ 2>/dev/null || true
+for list in common server desktop; do
+  if [ -f "$ROOT/os/packages/$list.list.chroot" ]; then
+    cp "$ROOT/os/packages/$list.list.chroot" config/package-lists/
+  fi
+done
 if [ -f "$ROOT/os/packages/versions.lock" ]; then
   cp "$ROOT/os/packages/versions.lock" config/package-lists/ 2>/dev/null || true
 fi
 
-# Work around Ubuntu noble lacking gfxboot-theme-ubuntu:
-# Build a dummy .deb package and install it via a chroot hook so live-build's
-# Check_package sees it as installed and the empty bootlogo.tar.gz exists.
+# Work around Ubuntu noble lacking gfxboot-theme-ubuntu.
 TMPD="$(mktemp -d)"
 mkdir -p config/includes.chroot/tmp
 mkdir -p "$TMPD/gt/DEBIAN" "$TMPD/gt/usr/share/gfxboot-theme-ubuntu"
@@ -79,23 +78,37 @@ Architecture: all
 Maintainer: NEXUS <dev@nexus>
 Description: Dummy gfxboot theme (noble workaround)
 EOF
-# Provide an empty-but-valid gfxboot bootlogo cpio so the binary stage's cpio unpack succeeds.
 ( cd "$TMPD" && printf '' | cpio -o -H newc > "$TMPD/bootlogo" 2>/dev/null; mkdir -p "$TMPD/gt/usr/share/gfxboot-theme-ubuntu"; tar czf "$TMPD/gt/usr/share/gfxboot-theme-ubuntu/bootlogo.tar.gz" -C "$TMPD" bootlogo )
 dpkg-deb --build "$TMPD/gt" "config/includes.chroot/tmp/gfxboot-theme-ubuntu_1.0_all.deb" >/dev/null
 rm -rf "$TMPD"
 
-# Build web dashboard
+# Node.js 20 runtime (verified with SHASUMS256.txt).
+NODE_TMP="$(mktemp -d)"
+NODE_FILE="node-v${NODE_VERSION}-linux-${NODE_ARCH}.tar.xz"
+curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/SHASUMS256.txt" -o "$NODE_TMP/SHASUMS256.txt"
+curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/${NODE_FILE}" -o "$NODE_TMP/$NODE_FILE"
+( cd "$NODE_TMP" && grep " ${NODE_FILE}\$" SHASUMS256.txt | sha256sum -c - )
+tar -xJf "$NODE_TMP/$NODE_FILE" -C "$NODE_TMP"
+mkdir -p config/includes.chroot/usr/local/bin
+cp "$NODE_TMP/node-v${NODE_VERSION}-linux-${NODE_ARCH}/bin/node" config/includes.chroot/usr/local/bin/node
+chmod 755 config/includes.chroot/usr/local/bin/node
+rm -rf "$NODE_TMP"
+
+# Build web dashboard and install runtime dependencies.
 if [ -d "$ROOT/web" ]; then
-  (cd "$ROOT/web" && npm ci && npm run build)
+  (cd "$ROOT/web" && npm ci --no-audit --no-fund && npm run build)
   mkdir -p config/includes.chroot/var/www/nexus
   cp -a "$ROOT/web/dist/." config/includes.chroot/var/www/nexus/
 fi
-
-# Bundle API
 if [ -d "$ROOT/api" ]; then
+  (cd "$ROOT/api" && npm ci --omit=dev --no-audit --no-fund)
   mkdir -p config/includes.chroot/opt/nexus/api
-  cp -a "$ROOT/api/src" config/includes.chroot/opt/nexus/api/
-  cp "$ROOT/api/package.json" config/includes.chroot/opt/nexus/api/
+  cp -a "$ROOT/api/src" "$ROOT/api/package.json" "$ROOT/api/package-lock.json" "$ROOT/api/node_modules" config/includes.chroot/opt/nexus/api/
+fi
+if [ -d "$ROOT/agent" ]; then
+  (cd "$ROOT/agent" && npm ci --omit=dev --no-audit --no-fund)
+  mkdir -p config/includes.chroot/opt/nexus/agent
+  cp -a "$ROOT/agent/src" "$ROOT/agent/package.json" "$ROOT/agent/package-lock.json" "$ROOT/agent/node_modules" config/includes.chroot/opt/nexus/agent/
 fi
 
 # Overlay
@@ -103,6 +116,7 @@ if [ -d "$ROOT/os/overlay" ]; then
   mkdir -p config/includes.chroot
   cp -a "$ROOT/os/overlay/." config/includes.chroot/
 fi
+chmod +x config/includes.chroot/usr/local/bin/*.sh 2>/dev/null || true
 
 # Hooks
 mkdir -p config/hooks
@@ -115,6 +129,7 @@ HOOK
 chmod +x config/hooks/98-dummy-packages.chroot
 if [ -d "$ROOT/build/iso/hooks" ]; then
   cp "$ROOT/build/iso/hooks/"* config/hooks/ 2>/dev/null || true
+  chmod +x config/hooks/* 2>/dev/null || true
 fi
 
 lb build

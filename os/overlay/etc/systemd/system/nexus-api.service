@@ -1,0 +1,28 @@
+[Unit]
+Description=NEXUS Server OS API
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=nexus
+Group=nexus
+WorkingDirectory=/opt/nexus/api
+Environment=NODE_ENV=production
+Environment=PORT=8443
+EnvironmentFile=/etc/nexus/secrets.env
+ExecStart=/usr/local/bin/node src/index.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/backups/nexus /var/lib/nexus /var/log/nexus /srv /var/www/certbot
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+
+[Install]
+WantedBy=multi-user.target

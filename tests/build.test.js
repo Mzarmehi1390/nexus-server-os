@@ -7,7 +7,7 @@ const { execFileSync } = require('node:child_process');
 const ROOT = path.resolve(__dirname, '..');
 
 test('build scripts exist and are executable', () => {
-  for (const f of ['build/scripts/build-iso.sh', 'build/scripts/build-image.sh', 'build/scripts/generate-lock.sh']) {
+  for (const f of ['build/scripts/build-iso.sh', 'build/scripts/build-image.sh', 'build/scripts/generate-lock.sh', 'build/scripts/boot-iso.sh', 'build/scripts/boot-image.sh']) {
     const full = path.join(ROOT, f);
     assert.ok(fs.existsSync(full), `${f} missing`);
     const mode = fs.statSync(full).mode;
@@ -16,7 +16,7 @@ test('build scripts exist and are executable', () => {
 });
 
 test('build scripts pass bash syntax check', () => {
-  for (const f of ['build/scripts/build-iso.sh', 'build/scripts/build-image.sh', 'build/scripts/generate-lock.sh', 'os/overlay/usr/local/bin/nexus-firstboot.sh']) {
+  for (const f of ['build/scripts/build-iso.sh', 'build/scripts/build-image.sh', 'build/scripts/generate-lock.sh', 'build/scripts/boot-iso.sh', 'build/scripts/boot-image.sh', 'os/overlay/usr/local/bin/nexus-firstboot.sh', 'os/overlay/usr/local/bin/nexus-secrets.sh']) {
     execFileSync('bash', ['-n', path.join(ROOT, f)]);
   }
 });
@@ -24,6 +24,9 @@ test('build scripts pass bash syntax check', () => {
 test('overlay contains required files', () => {
   const required = [
     'os/overlay/etc/systemd/system/nexus-agent.service',
+    'os/overlay/etc/systemd/system/nexus-api.service',
+    'os/overlay/etc/sudoers.d/nexus',
+    'os/overlay/etc/sudoers.d/nexus-agent',
     'os/overlay/etc/ssh/sshd_config.d/10-nexus-hardening.conf',
     'os/overlay/usr/local/bin/nexus-agent',
   ];
@@ -35,9 +38,14 @@ test('versions.lock exists', () => {
 });
 
 test('package lists are non-empty', () => {
-  for (const f of ['os/packages/common.list.chroot', 'os/packages/server.list.chroot']) {
+  for (const f of ['os/packages/common.list.chroot', 'os/packages/server.list.chroot', 'os/packages/desktop.list.chroot']) {
     const content = fs.readFileSync(path.join(ROOT, f), 'utf8');
     const lines = content.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));
     assert.ok(lines.length > 0, `${f} empty`);
   }
+});
+
+test('ISO build includes both server and desktop profiles', () => {
+  const s = fs.readFileSync(path.join(ROOT, 'build/scripts/build-iso.sh'), 'utf8');
+  assert.match(s, /common server desktop/);
 });

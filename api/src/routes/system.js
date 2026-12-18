@@ -55,7 +55,7 @@ function makeRouter(store) {
     } catch (e) {
       // Fallback to local script
       try {
-        const out = execFileSync('sudo', ['/usr/local/bin/nexus-update.sh'], { encoding: 'utf8', timeout: 600000 });
+        const out = execFileSync('sudo', ['-n', '/usr/local/bin/nexus-update.sh'], { encoding: 'utf8', timeout: 600000 });
         res.json({ ok: true, output: out });
       } catch (err) {
         res.status(502).json({ error: err.message, output: err.stdout });
@@ -66,7 +66,7 @@ function makeRouter(store) {
   router.post('/snapshot', requireAuth, requireRole('admin'), (req, res) => {
     const name = `nexus-${Date.now()}`;
     try {
-      execFileSync('btrfs', ['subvolume', 'snapshot', '/', `/.snapshots/${name}`], { encoding: 'utf8', timeout: 60000 });
+      execFileSync('sudo', ['-n', 'btrfs', 'subvolume', 'snapshot', '/', `/.snapshots/${name}`], { encoding: 'utf8', timeout: 60000 });
       return res.json({ ok: true, snapshot: name });
     } catch (e) {}
     res.status(501).json({ error: 'btrfs snapshots not available on this host' });
@@ -86,7 +86,7 @@ function makeRouter(store) {
       if (!SERVICES.includes(name)) return res.status(400).json({ error: 'unknown service' });
       if (!['start', 'stop', 'restart', 'enable'].includes(action)) return res.status(400).json({ error: 'invalid action' });
       try {
-        execFileSync('systemctl', [action, name], { encoding: 'utf8', timeout: 30000 });
+        execFileSync('sudo', ['-n', 'systemctl', action, name], { encoding: 'utf8', timeout: 30000 });
         res.json({ name, action, status: systemctlStatus(name) });
       } catch (e) {
         res.status(502).json({ error: e.message, output: e.stdout });
