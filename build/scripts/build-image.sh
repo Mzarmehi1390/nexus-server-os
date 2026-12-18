@@ -141,6 +141,19 @@ EOF
 
 chroot "$MNT" update-initramfs -u -k all || true
 
+# Serial console for headless/QEMU boot verification.
+if [ "$ARCH" = "arm64" ]; then CONSOLE="console=ttyAMA0,115200"; else CONSOLE="console=ttyS0,115200"; fi
+mkdir -p "$MNT/etc/default"
+touch "$MNT/etc/default/grub"
+if grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=' "$MNT/etc/default/grub"; then
+  sed -i "s|^GRUB_CMDLINE_LINUX_DEFAULT=.*|GRUB_CMDLINE_LINUX_DEFAULT=\"quiet $CONSOLE\"|" "$MNT/etc/default/grub"
+else
+  echo "GRUB_CMDLINE_LINUX_DEFAULT=\"quiet $CONSOLE\"" >> "$MNT/etc/default/grub"
+fi
+grep -q '^GRUB_CMDLINE_LINUX=' "$MNT/etc/default/grub" || echo 'GRUB_CMDLINE_LINUX=""' >> "$MNT/etc/default/grub"
+grep -q '^GRUB_TERMINAL=' "$MNT/etc/default/grub" || echo 'GRUB_TERMINAL="console serial"' >> "$MNT/etc/default/grub"
+grep -q '^GRUB_SERIAL_COMMAND=' "$MNT/etc/default/grub" || echo 'GRUB_SERIAL_COMMAND="serial --unit=0 --speed=115200"' >> "$MNT/etc/default/grub"
+
 # Install GRUB for UEFI
 mkdir -p "$MNT/boot/efi/EFI"
 if [ "$ARCH" = "x86_64" ]; then
