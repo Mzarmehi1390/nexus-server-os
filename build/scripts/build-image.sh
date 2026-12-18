@@ -154,15 +154,21 @@ grep -q '^GRUB_CMDLINE_LINUX=' "$MNT/etc/default/grub" || echo 'GRUB_CMDLINE_LIN
 grep -q '^GRUB_TERMINAL=' "$MNT/etc/default/grub" || echo 'GRUB_TERMINAL="console serial"' >> "$MNT/etc/default/grub"
 grep -q '^GRUB_SERIAL_COMMAND=' "$MNT/etc/default/grub" || echo 'GRUB_SERIAL_COMMAND="serial --unit=0 --speed=115200"' >> "$MNT/etc/default/grub"
 
-# Install GRUB for UEFI
+# Generate grub.cfg, then install GRUB for UEFI.
+chroot "$MNT" update-grub || true
 mkdir -p "$MNT/boot/efi/EFI"
 if [ "$ARCH" = "x86_64" ]; then
-  chroot "$MNT" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --removable || true
+  chroot "$MNT" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --removable --no-nvram || true
   chroot "$MNT" grub-install --target=i386-pc "$LOOP" || true
 else
-  chroot "$MNT" grub-install --target=arm64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --removable || true
+  chroot "$MNT" grub-install --target=arm64-efi --efi-directory=/boot/efi --bootloader-id=ubuntu --removable --no-nvram || true
+  if [ ! -f "$MNT/boot/efi/EFI/BOOT/BOOTAA64.EFI" ]; then
+    mkdir -p "$MNT/boot/efi/EFI/BOOT"
+    chroot "$MNT" grub-mkstandalone -O arm64-efi -o /boot/efi/EFI/BOOT/BOOTAA64.EFI "boot/grub/grub.cfg=/boot/grub/grub.cfg"
+  fi
+  cp -f "$MNT/boot/efi/EFI/BOOT/BOOTAA64.EFI" "$MNT/boot/efi/EFI/BOOT/BOOTAA64.EFI"
 fi
-chroot "$MNT" update-grub || true
+ls -la "$MNT/boot/efi/EFI/BOOT" 2>/dev/null || true
 
 if [ -n "${SUDO_USER:-}" ] && [ "${SUDO_USER:-}" != "root" ]; then
   chown -R "$SUDO_USER":"$(id -gn "$SUDO_USER")" "$OUT" 2>/dev/null || true
