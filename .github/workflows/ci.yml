@@ -226,7 +226,7 @@ jobs:
       - name: Boot ARM64 image
         env:
           NEXUS_BOOT_TIMEOUT: '300'
-        run: ./build/scripts/boot-image.sh arm64 build/out/nexus-server-os-0.1.0-arm64.img
+        run: sudo env "PATH=$PATH" NEXUS_BOOT_TIMEOUT=300 ./build/scripts/boot-image.sh arm64 build/out/nexus-server-os-0.1.0-arm64.img
       - name: Upload boot log
         if: always()
         uses: actions/upload-artifact@v4

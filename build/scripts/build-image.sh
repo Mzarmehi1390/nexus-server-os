@@ -164,4 +164,8 @@ else
 fi
 chroot "$MNT" update-grub || true
 
+if [ -n "${SUDO_USER:-}" ] && [ "${SUDO_USER:-}" != "root" ]; then
+  chown -R "$SUDO_USER":"$(id -gn "$SUDO_USER")" "$OUT" 2>/dev/null || true
+fi
+
 echo "Built: $IMG"
