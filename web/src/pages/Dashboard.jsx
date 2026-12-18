@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../apiClient.js';
 
-const TABS = ['system', 'services', 'deployments', 'backup', 'monitoring', 'users', 'files', 'git', 'tls', 'update'];
+const TABS = ['system', 'services', 'deployments', 'backup', 'monitoring', 'users', 'files', 'git', 'tls', 'update', 'nodes'];
 
 export default function Dashboard({ api: apiBase, token, user, onLogout }) {
   const [tab, setTab] = useState('system');
@@ -12,6 +12,9 @@ export default function Dashboard({ api: apiBase, token, user, onLogout }) {
   const [deployments, setDeployments] = useState([]);
   const [backups, setBackups] = useState([]);
   const [metrics, setMetrics] = useState(null);
+  const [alertHistory, setAlertHistory] = useState([]);
+  const [nodes, setNodes] = useState([]);
+  const [updateStatus, setUpdateStatus] = useState(null);
   const [users, setUsers] = useState([]);
   const [files, setFiles] = useState([]);
   const [filePath, setFilePath] = useState('');
@@ -29,7 +32,9 @@ export default function Dashboard({ api: apiBase, token, user, onLogout }) {
   const loadServices = () => run(async () => { setServices(await api.services(token)); });
   const loadDeployments = () => run(async () => { setDeployments(await api.deployments(token)); });
   const loadBackups = () => run(async () => { setBackups(await api.backups(token)); });
-  const loadMetrics = () => run(async () => { setMetrics(await api.metrics(token)); });
+  const loadMetrics = () => run(async () => { setMetrics(await api.metrics(token)); setAlertHistory(await api.alertHistory(token)); });
+  const loadNodes = () => run(async () => { setNodes(await api.nodes(token)); });
+  const loadUpdateStatus = () => run(async () => { setUpdateStatus(await api.updateStatus(token)); });
   const loadUsers = () => run(async () => { setUsers(await api.users(token)); });
   const loadFiles = () => run(async () => { setFiles(await api.filesList(token, filePath)); });
 
@@ -144,6 +149,8 @@ export default function Dashboard({ api: apiBase, token, user, onLogout }) {
               <div>CPU count: {metrics.metrics?.cpuCount}</div>
               <div>Memory used: {metrics.metrics?.memory?.usedPercent}%</div>
               <div>Alerts: {(metrics.alerts || []).join(', ') || 'none'}</div>
+          <h3>Alert history</h3>
+          <ul>{alertHistory.map((a) => <li key={a.id}>{a.ts} — {a.message} ({a.delivered ? 'delivered' : 'not delivered'})</li>)}</ul>
               <h3>Services</h3>
               <ul>{(metrics.services || []).map((s) => <li key={s.name}>{s.name} — {s.status}</li>)}</ul>
             </div>
@@ -181,7 +188,17 @@ export default function Dashboard({ api: apiBase, token, user, onLogout }) {
 
       {tab === 'update' && isAdmin && (
         <section>
+          <button onClick={loadUpdateStatus}>Refresh status</button>
+          <div>Status: {updateStatus?.status || 'unknown'}</div>
           <button onClick={doUpdate}>Trigger OS update</button>
+          <button onClick={() => run(async () => { await api.createSnapshot(token); setMsg('snapshot created'); })}>Create snapshot</button>
+        </section>
+      )}
+
+      {tab === 'nodes' && (
+        <section>
+          <button onClick={loadNodes}>Refresh</button>
+          <ul>{nodes.map((n) => <li key={n.nodeId}>{n.nodeId} ({n.hostname}) — {n.role} — {n.lastSeen}</li>)}</ul>
         </section>
       )}
     </div>

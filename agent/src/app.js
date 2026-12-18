@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const http = require('http');
 
 const ALLOWED = new Set(['uptime', 'df', 'free']);
 const AGENT_SECRET = process.env.NEXUS_AGENT_SECRET || '';
@@ -33,13 +34,31 @@ function audit(action, details) {
   } catch (e) {}
 }
 
+function verifySignedToken(token) {
+  if (!AGENT_SECRET || typeof token !== 'string' || !token) return false;
+  if (token.length === AGENT_SECRET.length) {
+    try {
+      const a = Buffer.from(token); const b = Buffer.from(AGENT_SECRET);
+      if (a.length === b.length && crypto.timingSafeEqual(a, b)) return true;
+    } catch (e) {}
+  }
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+  const [ts, sig] = parts;
+  const tsNum = Number(ts);
+  if (!Number.isFinite(tsNum) || Math.abs(Date.now() - tsNum) > 5 * 60 * 1000) return false;
+  const expected = crypto.createHmac('sha256', AGENT_SECRET).update(ts).digest('hex');
+  if (sig.length !== expected.length) return false;
+  try { return crypto.timingSafeEqual(Buffer.from(sig, 'hex'), Buffer.from(expected, 'hex')); } catch (e) { return false; }
+}
+
 function authMiddleware(req, res, next) {
   if (!AGENT_SECRET) {
     if (process.env.NODE_ENV === 'production') return res.status(503).json({ error: 'agent secret not configured' });
     return next(); // dev mode only
   }
   const token = req.headers['x-nexus-agent-token'];
-  if (!safeCompare(token, AGENT_SECRET)) {
+  if (!verifySignedToken(token)) {
     audit('auth-failure', { ip: req.ip, path: req.path });
     return res.status(401).json({ error: 'unauthorized' });
   }
@@ -106,14 +125,30 @@ function createApp() {
     }
   });
 
+  app.get('/update/status', (req, res) => {
+    const f = '/var/lib/nexus/update-status';
+    let status = 'unknown';
+    try { status = fs.readFileSync(f, 'utf8').trim(); } catch (e) {}
+    res.json({ status });
+  });
+
   app.post('/update', (req, res) => {
     audit('update-start', {});
+    // Snapshot before update when btrfs is available.
+    try {
+      if (fs.existsSync('/.snapshots') === false) fs.mkdirSync('/.snapshots', { recursive: true });
+    } catch (e) {}
+    try {
+      execFileSync('btrfs', ['subvolume', 'snapshot', '/', `/.snapshots/nexus-pre-update-${Date.now()}`], { encoding: 'utf8', timeout: 60000 });
+    } catch (e) {}
     try {
       const out1 = execFileSync('sudo', ['apt-get', 'update'], { encoding: 'utf8', timeout: 300000 });
       const out2 = execFileSync('sudo', ['apt-get', 'upgrade', '-y'], { encoding: 'utf8', timeout: 600000 });
+      try { fs.writeFileSync('/var/lib/nexus/update-status', 'success'); } catch (e) {}
       audit('update-ok', {});
       res.json({ ok: true, output: out1 + out2 });
     } catch (e) {
+      try { fs.writeFileSync('/var/lib/nexus/update-status', 'failed'); } catch (err) {}
       audit('update-fail', { error: e.message });
       res.status(500).json({ error: e.message, output: e.stdout });
     }

@@ -8,6 +8,8 @@ class InMemoryStore {
     this.metrics = [];
     this.backups = [];
     this.alertConfig = { webhookUrl: null, email: null, thresholds: { memory: 90, loadMultiplier: 1 } };
+    this.alertHistory = [];
+    this.nodes = new Map();
     this.users.set('admin', { username: 'admin', passwordHash: bcrypt.hashSync('nexus', 10), role: 'admin' });
   }
   async getUser(username) { return this.users.get(username) || null; }
@@ -52,6 +54,21 @@ class InMemoryStore {
   async getBackup(id) { return this.backups.find((b) => b.id === id) || null; }
   async getAlertConfig() { return this.alertConfig; }
   async setAlertConfig(cfg) { this.alertConfig = { ...this.alertConfig, ...cfg }; return this.alertConfig; }
+  async registerNode(node) {
+    const n = { nodeId: node.nodeId, hostname: node.hostname || node.nodeId, role: node.role || 'worker', arch: node.arch || null, lastSeen: new Date().toISOString(), metrics: node.metrics || {} };
+    this.nodes.set(n.nodeId, n);
+    return n;
+  }
+  async listNodes() { return Array.from(this.nodes.values()); }
+  async getNode(id) { return this.nodes.get(id) || null; }
+  async removeNode(id) { return this.nodes.delete(id); }
+  async addAlertHistory(entry) {
+    const e = { id: this.alertHistory.length + 1, ts: new Date().toISOString(), level: entry.level || 'warning', message: entry.message, delivered: !!entry.delivered, channel: entry.channel || null };
+    this.alertHistory.push(e);
+    if (this.alertHistory.length > 1000) this.alertHistory.shift();
+    return e;
+  }
+  async listAlertHistory(limit = 100) { return this.alertHistory.slice(-limit).reverse(); }
 }
 
 module.exports = InMemoryStore;

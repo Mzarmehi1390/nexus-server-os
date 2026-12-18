@@ -1,0 +1,7 @@
+[Unit]
+Description=NEXUS TLS certificate renewal
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/certbot renew --quiet --deploy-hook /etc/letsencrypt/renewal-hooks/deploy/nexus-reload.sh

@@ -39,6 +39,15 @@ export const api = {
   gitClone: (t, url, dest) => req('/api/git/clone', { method: 'POST', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: JSON.stringify({ url, dest }) }),
   gitPull: (t, repo) => req('/api/git/pull', { method: 'POST', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: JSON.stringify({ repo }) }),
   agentUpdate: (t) => req('/api/agent/update', { method: 'POST', headers: { authorization: `Bearer ${t}` } }),
+  nodes: (t) => req('/api/nodes', { headers: { authorization: `Bearer ${t}` } }),
+  nodeHeartbeat: (t, body) => req('/api/nodes/heartbeat', { method: 'POST', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+  deleteNode: (t, id) => req(`/api/nodes/${id}`, { method: 'DELETE', headers: { authorization: `Bearer ${t}` } }),
+  alertHistory: (t) => req('/api/monitoring/alerts/history', { headers: { authorization: `Bearer ${t}` } }),
+  updateStatus: (t) => req('/api/system/update/status', { headers: { authorization: `Bearer ${t}` } }),
+  applyUpdate: (t) => req('/api/system/update/apply', { method: 'POST', headers: { authorization: `Bearer ${t}` } }),
+  createSnapshot: (t) => req('/api/system/snapshot', { method: 'POST', headers: { authorization: `Bearer ${t}` } }),
+  listSnapshots: (t) => req('/api/system/snapshots', { headers: { authorization: `Bearer ${t}` } }),
+  tlsStatus: (t) => req('/api/tls/status', { headers: { authorization: `Bearer ${t}` } }),
 };
 
 export default api;

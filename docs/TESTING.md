@@ -15,16 +15,28 @@ cd agent && npm test
 cd web && npm test && npm run build
 ```
 
+## Web E2E (Playwright)
+Build the web app, start the API on port 8443, then run:
+```
+cd web && npm run build && npm run test:e2e
+```
+Playwright starts `vite preview` on port 4173. Set `E2E_BASE_URL` to test a different URL.
+In production mode, set `CORS_ORIGIN=http://localhost:4173` for the API.
+
 ## ISO/Image
 Requires a capable build host. See BUILD.md.
+
+## CI jobs
+- `api`, `agent`, `web`: unit tests and web build.
+- `build-scripts`: build script tests, `bash -n` syntax checks, `verify-lock.sh`.
+- `integration`: API and agent tests against real PostgreSQL and Docker.
+- `e2e`: API, agent, web build, and Playwright smoke test.
+- `iso-build`: builds the x86_64 ISO and uploads the artifact.
+- `iso-boot`: boots the ISO in QEMU with `build/scripts/boot-iso.sh`.
+- `arm64`: API/agent tests and image script checks on `ubuntu-24.04-arm`.
 
 ## Full suite
 ```
 npm test
 ```
-Runs build tests, API tests (including health check and CORS tests), and agent tests (3).
-
-## Web
-```
-cd web && npm test && npm run build
-```
+Runs build tests, API tests, and agent tests.

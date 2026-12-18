@@ -14,20 +14,35 @@ function agentRequest(path) {
   });
 }
 
-async function deliverAlert(cfg, alert) {
-  const tasks = [];
-  if (cfg.webhookUrl) {
-    tasks.push(new Promise((resolve) => {
-      try {
-        const u = new URL(cfg.webhookUrl);
-        const lib = u.protocol === 'https:' ? https : http;
-        const data = JSON.stringify({ alert, ts: new Date().toISOString() });
-        const req = lib.request({ hostname: u.hostname, port: u.port || (u.protocol === 'https:' ? 443 : 80), path: u.pathname + u.search, method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) } }, (res) => { res.resume(); resolve(); });
-        req.on('error', () => resolve()); req.write(data); req.end();
-      } catch (e) { resolve(); }
-    }));
+async function deliverWebhook(url, alert) {
+  return new Promise((resolve) => {
+    try {
+      const u = new URL(url);
+      const lib = u.protocol === 'https:' ? https : http;
+      const data = JSON.stringify({ alert, ts: new Date().toISOString() });
+      const req = lib.request({ hostname: u.hostname, port: u.port || (u.protocol === 'https:' ? 443 : 80), path: u.pathname + u.search, method: 'POST', headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) } }, (res) => { res.resume(); resolve(res.statusCode >= 200 && res.statusCode < 300); });
+      req.on('error', () => resolve(false)); req.on('timeout', () => { req.destroy(); resolve(false); });
+      req.write(data); req.end();
+    } catch (e) { resolve(false); }
+  });
+}
+
+function deliverSmtp(email, alert) {
+  const { execFileSync } = require('child_process');
+  const cmd = process.env.NEXUS_SMTP_COMMAND || 'sendmail';
+  try {
+    execFileSync(cmd, ['-t'], { input: `To: ${email}\nSubject: NEXUS alert\n\n${alert}\n`, encoding: 'utf8', timeout: 10000 });
+    return true;
+  } catch (e) {
+    return false;
   }
-  await Promise.all(tasks);
+}
+
+async function deliverAlert(cfg, alert) {
+  let delivered = false;
+  if (cfg.webhookUrl) delivered = delivered || await deliverWebhook(cfg.webhookUrl, alert);
+  if (cfg.email) delivered = delivered || deliverSmtp(cfg.email, alert);
+  return delivered;
 }
 
 function makeRouter(store) {
@@ -38,14 +53,17 @@ function makeRouter(store) {
       const data = await agentRequest('/metrics');
       const cfg = await store.getAlertConfig();
       const thresholds = cfg.thresholds || {};
-      const memThreshold = thresholds.memory || 90;
+      const memThreshold = (thresholds.memory == null) ? 90 : thresholds.memory;
+      const loadMult = (thresholds.loadMultiplier == null) ? 1 : thresholds.loadMultiplier;
       const alerts = [];
       if (data.memory && data.memory.usedPercent > memThreshold) alerts.push('high memory usage');
-      if (data.loadavg && data.cpuCount && data.loadavg[0] > data.cpuCount * (thresholds.loadMultiplier || 1)) alerts.push('high load');
+      if (data.loadavg && data.cpuCount && data.loadavg[0] > data.cpuCount * loadMult) alerts.push('high load');
 
       await store.addMetric('agent', data);
       if (alerts.length) {
-        await deliverAlert(cfg, alerts.join('; '));
+        const message = alerts.join('; ');
+        const delivered = await deliverAlert(cfg, message);
+        await store.addAlertHistory({ level: 'warning', message, delivered, channel: cfg.webhookUrl ? 'webhook' : (cfg.email ? 'email' : null) });
       }
 
       // real service health
@@ -61,6 +79,11 @@ function makeRouter(store) {
   router.get('/metrics/history', requireAuth, async (req, res) => {
     const limit = Math.min(parseInt(req.query.limit || '100', 10), 500);
     res.json(await store.listMetrics(limit));
+  });
+
+  router.get('/alerts/history', requireAuth, async (req, res) => {
+    const limit = Math.min(parseInt(req.query.limit || '100', 10), 500);
+    res.json(await store.listAlertHistory(limit));
   });
 
   router.get('/alerts/config', requireAuth, requireRole('admin'), async (req, res) => {

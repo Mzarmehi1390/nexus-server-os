@@ -38,6 +38,29 @@ sudo ./build/scripts/build-image.sh arm64
 - Build scripts use `SOURCE_DATE_EPOCH` when set.
 - CI workflow in `.github/workflows/`.
 
+## ISO boot check
+
+```
+./build/scripts/boot-iso.sh x86_64 build/out/nexus-server-os-<version>-amd64.iso
+```
+
+Boots the ISO in QEMU and checks the boot log for a login or systemd prompt. Set `NEXUS_BOOT_TIMEOUT` to change the 240 second timeout.
+
+## Lock verification
+
+```
+./build/scripts/verify-lock.sh
+```
+
+Fails if any line in `os/packages/versions.lock` lacks a pinned version.
+
+## OS overlay features
+
+- `/usr/local/bin/nexus-secrets.sh`: secret setup and rotation baseline.
+- `/usr/local/bin/nexus-rollback.sh`: rollback helper.
+- `nexus-tls-renew.timer`: schedules TLS certificate renewal.
+- `rsyslog` and `journald` configs: centralized and persistent logging.
+
 ## Note
 
 This sandbox cannot produce an ISO (no root, no live-build). The scripts are provided for a capable build host.

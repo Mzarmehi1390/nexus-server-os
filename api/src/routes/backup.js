@@ -1,5 +1,6 @@
 const express = require('express');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { requireAuth, requireRole } = require('../middleware/auth');
@@ -7,8 +8,10 @@ const config = require('../config');
 
 function backupDir() {
   const d = config.backup.dir;
-  try { fs.mkdirSync(d, { recursive: true }); } catch (e) {}
-  return d;
+  try { fs.mkdirSync(d, { recursive: true }); return d; } catch (e) {}
+  const fallback = path.join(os.tmpdir(), 'nexus-backups');
+  try { fs.mkdirSync(fallback, { recursive: true }); } catch (e) {}
+  return fallback;
 }
 
 function runPgDump(dest) {
@@ -68,7 +71,16 @@ function makeRouter(store) {
       if (runPgDump(pgPath)) { kind = 'json+pg'; size += fs.statSync(pgPath).size; }
       else { try { fs.unlinkSync(pgPath); } catch (e) {} pgPath = null; }
     }
-    const rec = { id, kind, path: jsonPath, sizeBytes: size, status: 'ok', target: config.backup.s3Target || null, createdAt: new Date().toISOString() };
+    let uploaded = false;
+    if (config.backup.s3Target) {
+      const { execFileSync } = require('child_process');
+      const cmd = process.env.NEXUS_BACKUP_UPLOAD_COMMAND || 'aws';
+      const args = process.env.NEXUS_BACKUP_UPLOAD_COMMAND
+        ? [jsonPath, config.backup.s3Target]
+        : ['s3', 'cp', jsonPath, config.backup.s3Target];
+      try { execFileSync(cmd, args, { timeout: 300000 }); uploaded = true; if (pgPath) execFileSync(cmd, process.env.NEXUS_BACKUP_UPLOAD_COMMAND ? [pgPath, config.backup.s3Target] : ['s3', 'cp', pgPath, config.backup.s3Target], { timeout: 300000 }); } catch (e) { uploaded = false; }
+    }
+    const rec = { id, kind, path: jsonPath, sizeBytes: size, status: 'ok', target: config.backup.s3Target || null, uploaded, createdAt: new Date().toISOString() };
     await store.addBackup(rec);
     // retention
     const all = await store.listBackups();

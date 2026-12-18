@@ -19,6 +19,7 @@ systemctl enable --now avahi-daemon || true
 systemctl enable --now nexus-agent
 systemctl enable --now nexus-update.timer
 systemctl enable --now nexus-backup.timer
+systemctl enable --now nexus-tls-renew.timer
 # TLS cert (self-signed if missing)
 mkdir -p /etc/nexus/tls
 if [ ! -f /etc/nexus/tls/server.crt ]; then

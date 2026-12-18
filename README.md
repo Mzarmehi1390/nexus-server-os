@@ -55,6 +55,14 @@ cd web && npm ci && npm run build
 npm test
 ```
 
+## Web E2E test
+
+```
+cd web && npm ci && npm run build && npm run test:e2e
+```
+
+See `docs/TESTING.md` for details.
+
 ## Build ISO/image
 
 Requires a capable Ubuntu build host. See `docs/BUILD.md`.

@@ -39,6 +39,46 @@ function makeRouter(store) {
     res.json(statuses);
   });
 
+  // Update status reporting
+  router.get('/update/status', requireAuth, (req, res) => {
+    const fs = require('fs');
+    let status = 'unknown';
+    try { status = fs.readFileSync('/var/lib/nexus/update-status', 'utf8').trim(); } catch (e) {}
+    res.json({ status });
+  });
+
+  router.post('/update/apply', requireAuth, requireRole('admin'), async (req, res) => {
+    try {
+      const { agentPost } = require('../agentClient');
+      const result = await agentPost('/update', {});
+      res.status(result.status || 200).json(result.body || {});
+    } catch (e) {
+      // Fallback to local script
+      try {
+        const out = execFileSync('sudo', ['/usr/local/bin/nexus-update.sh'], { encoding: 'utf8', timeout: 600000 });
+        res.json({ ok: true, output: out });
+      } catch (err) {
+        res.status(502).json({ error: err.message, output: err.stdout });
+      }
+    }
+  });
+
+  router.post('/snapshot', requireAuth, requireRole('admin'), (req, res) => {
+    const name = `nexus-${Date.now()}`;
+    try {
+      execFileSync('btrfs', ['subvolume', 'snapshot', '/', `/.snapshots/${name}`], { encoding: 'utf8', timeout: 60000 });
+      return res.json({ ok: true, snapshot: name });
+    } catch (e) {}
+    res.status(501).json({ error: 'btrfs snapshots not available on this host' });
+  });
+
+  router.get('/snapshots', requireAuth, (req, res) => {
+    const fs = require('fs');
+    let entries = [];
+    try { entries = fs.readdirSync('/.snapshots'); } catch (e) {}
+    res.json(entries);
+  });
+
   // Service control (admin/operator)
   router.post('/services/:name/:action', requireAuth, requireRole(['admin', 'operator']),
     (req, res) => {
