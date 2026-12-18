@@ -31,6 +31,19 @@ LB_BOOTSTRAP_INCLUDE="gnupg" lb config \
   --syslinux-theme live-build \
   --iso-volume "NEXUS-SERVER-OS"
 
+# Provide real (dereferenced) isolinux bootloaders so live-build's chroot
+# copy step does not fail on dangling symlinks from the host package.
+mkdir -p config/bootloaders/isolinux
+if [ -d /usr/share/live/build/bootloaders/isolinux ]; then
+  cp -aL /usr/share/live/build/bootloaders/isolinux/. config/bootloaders/isolinux/ 2>/dev/null || true
+fi
+for f in isolinux.bin vesamenu.c32; do
+  if [ ! -f "config/bootloaders/isolinux/$f" ]; then
+    src="$(find /usr -type f -name "$f" 2>/dev/null | head -1)"
+    if [ -n "$src" ]; then cp -L "$src" "config/bootloaders/isolinux/$f"; fi
+  fi
+done
+
 # Package lists (pinned via versions.lock when available)
 mkdir -p config/package-lists
 cp "$ROOT/os/packages/common.list.chroot" config/package-lists/ 2>/dev/null || true
