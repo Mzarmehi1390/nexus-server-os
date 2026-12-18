@@ -43,6 +43,17 @@ for f in isolinux.bin vesamenu.c32; do
     if [ -n "$src" ]; then cp -L "$src" "config/bootloaders/isolinux/$f"; fi
   fi
 done
+# Casper layout: drop live-build's live-boot template (which expects /live/vmlinuz)
+# and provide a casper-compatible menu entry referencing /casper/vmlinuz.
+rm -f config/bootloaders/isolinux/live.cfg.in
+mkdir -p config/bootloaders/isolinux
+cat > config/bootloaders/isolinux/live.cfg <<'EOF'
+label live
+	menu label ^Live (NEXUS)
+	menu default
+	kernel /casper/vmlinuz
+	append initrd=/casper/initrd.img boot=casper quiet
+EOF
 
 # Package lists (pinned via versions.lock when available)
 mkdir -p config/package-lists
@@ -67,7 +78,8 @@ Architecture: all
 Maintainer: NEXUS <dev@nexus>
 Description: Dummy gfxboot theme (noble workaround)
 EOF
-tar czf "$TMPD/gt/usr/share/gfxboot-theme-ubuntu/bootlogo.tar.gz" -T /dev/null
+# Provide an empty-but-valid gfxboot bootlogo cpio so the binary stage's cpio unpack succeeds.
+( cd "$TMPD" && printf '' | cpio -o -H newc > "$TMPD/bootlogo" 2>/dev/null; mkdir -p "$TMPD/gt/usr/share/gfxboot-theme-ubuntu"; tar czf "$TMPD/gt/usr/share/gfxboot-theme-ubuntu/bootlogo.tar.gz" -C "$TMPD" bootlogo )
 dpkg-deb --build "$TMPD/gt" "config/includes.chroot/tmp/gfxboot-theme-ubuntu_1.0_all.deb" >/dev/null
 rm -rf "$TMPD"
 
