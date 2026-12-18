@@ -156,7 +156,7 @@ grep -q '^GRUB_SERIAL_COMMAND=' "$MNT/etc/default/grub" || echo 'GRUB_SERIAL_COM
 
 # Generate grub.cfg, then install GRUB for UEFI.
 GRUBLOG="$OUT/build-debug-${ARCH}.log"
-mkdir -p "$OUT"
+mkdir -p "$OUT" "$MNT/boot/grub"
 {
   echo "== update-grub =="
   chroot "$MNT" update-grub 2>&1 || true
