@@ -77,7 +77,7 @@ done
 if [ "$ARCH" = "arm64" ]; then
   PKGS=$(echo "$PKGS" | sed -e 's/grub-pc-bin//g' -e 's/grub-efi-amd64-bin//g' -e 's/shim-signed//g')
 fi
-chroot "$MNT" bash -c "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends linux-generic $GRUB_PKGS systemd openssh-server $PKGS"
+chroot "$MNT" bash -c "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends linux-generic grub2-common grub-common $GRUB_PKGS systemd openssh-server $PKGS"
 
 # Node.js 20 runtime (verified with SHASUMS256.txt).
 NODE_TMP="$(mktemp -d)"
