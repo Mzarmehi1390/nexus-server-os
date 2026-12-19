@@ -57,6 +57,17 @@ if [ ! -s config/bootloaders/isolinux/ldlinux.c32 ]; then
 fi
 rm -f config/bootloaders/isolinux/splash.svg.in
 
+# Auto-boot the ISOLINUX menu and mirror it to the serial console so headless
+# QEMU boots do not wait forever for a key press.
+cat > config/bootloaders/isolinux/isolinux.cfg <<'CFG'
+serial 0 115200
+console 0
+include menu.cfg
+default vesamenu.c32
+prompt 0
+timeout 50
+CFG
+
 # Work around runners lacking /usr/bin/rsvg (librsvg2-bin old binary name).
 if [ -f /usr/lib/live/build/lb_binary_syslinux ]; then
   sed -i 's|if \[ ! -e /usr/bin/rsvg \]|if [ ! -e /usr/bin/rsvg ] \&\& false|' /usr/lib/live/build/lb_binary_syslinux

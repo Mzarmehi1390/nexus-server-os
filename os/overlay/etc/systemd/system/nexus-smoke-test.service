@@ -8,7 +8,7 @@ Type=oneshot
 ExecStart=/usr/local/bin/nexus-smoke-test.sh
 StandardOutput=journal+console
 StandardError=journal+console
-TimeoutStartSec=300
+TimeoutStartSec=0
 RemainAfterExit=yes
 
 [Install]

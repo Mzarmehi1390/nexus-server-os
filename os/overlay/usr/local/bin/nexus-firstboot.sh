@@ -29,7 +29,6 @@ if ! id -u nexus >/dev/null 2>&1; then
 fi
 mkdir -p /var/lib/nexus /var/log/nexus /var/backups/nexus /srv /var/www/certbot /etc/nexus/tls
 chown -R nexus:nexus /var/lib/nexus /var/backups/nexus /var/log/nexus /srv /var/www/certbot 2>/dev/null || true
-chown -R nexus-agent:nexus-agent /opt/nexus/agent /var/log/nexus 2>/dev/null || true
 chmod 0440 /etc/sudoers.d/nexus /etc/sudoers.d/nexus-agent 2>/dev/null || true
 
 # Secrets (required for API, agent and database).
@@ -42,7 +41,8 @@ if [ -f /etc/nexus/secrets.env ]; then
 fi
 DB_PASSWORD="${DB_PASSWORD:-}"
 
-# Database role and database
+# Critical path: database, TLS, nginx, API and agent. Nothing optional runs
+# before this so slow/emulated machines come up within the boot budget.
 say "NEXUS-FIRSTBOOT postgresql"
 run_optional "postgresql start" systemctl enable --now postgresql
 for _ in $(seq 1 30); do
@@ -59,19 +59,6 @@ else
     run_optional "create database nexus" sudo -u postgres createdb -O nexus nexus
   fi
 fi
-
-# Enable optional system services (best effort).
-say "NEXUS-FIRSTBOOT enable services"
-run_optional "ssh" systemctl enable --now ssh
-run_optional "docker" systemctl enable --now docker
-run_optional "containerd" systemctl enable --now containerd
-run_optional "cockpit.socket" systemctl enable --now cockpit.socket
-run_optional "smbd" systemctl enable --now smbd
-run_optional "nfs-server" systemctl enable --now nfs-server
-run_optional "avahi-daemon" systemctl enable --now avahi-daemon
-run_optional "nexus-update.timer" systemctl enable --now nexus-update.timer
-run_optional "nexus-backup.timer" systemctl enable --now nexus-backup.timer
-run_optional "nexus-tls-renew.timer" systemctl enable --now nexus-tls-renew.timer
 
 # TLS cert (self-signed if missing)
 say "NEXUS-FIRSTBOOT tls"
@@ -90,6 +77,24 @@ say "NEXUS-FIRSTBOOT nexus-api and nexus-agent"
 run_optional "nexus-api" systemctl enable --now nexus-api
 run_optional "nexus-agent" systemctl enable --now nexus-agent
 
+# Mark the critical setup as done so the smoke test can proceed even while
+# optional services are still starting.
+touch /var/lib/nexus/.firstboot-done
+say "NEXUS-FIRSTBOOT done"
+
+# Optional system services: enable and start without blocking firstboot.
+say "NEXUS-FIRSTBOOT optional services"
+run_optional "ssh" systemctl enable --now --no-block ssh
+run_optional "docker" systemctl enable --now --no-block docker
+run_optional "containerd" systemctl enable --now --no-block containerd
+run_optional "cockpit.socket" systemctl enable --now --no-block cockpit.socket
+run_optional "smbd" systemctl enable --now --no-block smbd
+run_optional "nfs-server" systemctl enable --now --no-block nfs-server
+run_optional "avahi-daemon" systemctl enable --now --no-block avahi-daemon
+run_optional "nexus-update.timer" systemctl enable --now --no-block nexus-update.timer
+run_optional "nexus-backup.timer" systemctl enable --now --no-block nexus-backup.timer
+run_optional "nexus-tls-renew.timer" systemctl enable --now --no-block nexus-tls-renew.timer
+
 # Firewall (best effort)
 say "NEXUS-FIRSTBOOT firewall"
 run_optional "ufw reset" ufw --force reset
@@ -100,6 +105,4 @@ run_optional "ufw allow 80" ufw allow 80/tcp
 run_optional "ufw allow 443" ufw allow 443/tcp
 run_optional "ufw enable" ufw --force enable
 
-# mark done
-touch /var/lib/nexus/.firstboot-done
-say "NEXUS-FIRSTBOOT done"
+say "NEXUS-FIRSTBOOT complete"

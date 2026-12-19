@@ -2,6 +2,8 @@
 # live-build chroot hook: NEXUS post-install configuration
 set -e
 chmod +x /usr/local/bin/nexus-firstboot.sh || true
+chown -R root:root /etc/sudoers.d /etc/systemd/system /usr/local/bin 2>/dev/null || true
+chmod 0440 /etc/sudoers.d/nexus /etc/sudoers.d/nexus-agent 2>/dev/null || true
 # install firstboot as a one-shot service
 cat > /etc/systemd/system/nexus-firstboot.service <<'UNIT'
 [Unit]
@@ -14,7 +16,7 @@ Type=oneshot
 ExecStart=/usr/local/bin/nexus-firstboot.sh
 StandardOutput=journal+console
 StandardError=journal+console
-TimeoutStartSec=180
+TimeoutStartSec=0
 RemainAfterExit=yes
 
 [Install]

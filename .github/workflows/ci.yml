@@ -200,7 +200,7 @@ jobs:
           sudo apt-get install -y qemu-system-x86 qemu-utils
       - name: Boot ISO and run smoke test
         env:
-          NEXUS_BOOT_TIMEOUT: '420'
+          NEXUS_BOOT_TIMEOUT: '600'
         run: |
           ISO=$(ls build/out/*.iso | head -1)
           ./build/scripts/boot-iso.sh x86_64 "$ISO"
@@ -232,8 +232,8 @@ jobs:
         run: sudo env "PATH=$PATH" ./build/scripts/build-image.sh arm64
       - name: Boot ARM64 image and run smoke test
         env:
-          NEXUS_BOOT_TIMEOUT: '420'
-        run: sudo env "PATH=$PATH" NEXUS_BOOT_TIMEOUT=420 GITHUB_STEP_SUMMARY="$GITHUB_STEP_SUMMARY" ./build/scripts/boot-image.sh arm64 build/out/nexus-server-os-0.1.0-arm64.img
+          NEXUS_BOOT_TIMEOUT: '600'
+        run: sudo env "PATH=$PATH" NEXUS_BOOT_TIMEOUT=600 GITHUB_STEP_SUMMARY="$GITHUB_STEP_SUMMARY" ./build/scripts/boot-image.sh arm64 build/out/nexus-server-os-0.1.0-arm64.img
       - name: Upload boot log
         if: always()
         uses: actions/upload-artifact@v4

@@ -113,6 +113,7 @@ if [ -d "$ROOT/os/overlay" ]; then
   cp -a "$ROOT/os/overlay/." "$MNT/"
 fi
 chmod +x "$MNT"/usr/local/bin/*.sh 2>/dev/null || true
+chown -R root:root "$MNT/etc/sudoers.d" "$MNT/etc/systemd/system" "$MNT/usr/local/bin" 2>/dev/null || true
 
 # First boot service, same as the ISO chroot hook.
 cat > "$MNT/etc/systemd/system/nexus-firstboot.service" <<'UNIT'
@@ -126,13 +127,14 @@ Type=oneshot
 ExecStart=/usr/local/bin/nexus-firstboot.sh
 StandardOutput=journal+console
 StandardError=journal+console
-TimeoutStartSec=180
+TimeoutStartSec=0
 RemainAfterExit=yes
 
 [Install]
 WantedBy=multi-user.target
 UNIT
 chroot "$MNT" systemctl enable nexus-firstboot.service nexus-smoke-test.service || true
+chmod 0440 "$MNT/etc/sudoers.d/nexus" "$MNT/etc/sudoers.d/nexus-agent" 2>/dev/null || true
 
 # fstab
 ROOT_UUID=$(blkid -s UUID -o value "$ROOTP")
