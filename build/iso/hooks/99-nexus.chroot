@@ -12,6 +12,9 @@ After=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/nexus-firstboot.sh
+StandardOutput=journal+console
+StandardError=journal+console
+TimeoutStartSec=180
 RemainAfterExit=yes
 
 [Install]

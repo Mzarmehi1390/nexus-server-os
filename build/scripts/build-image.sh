@@ -124,6 +124,9 @@ After=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/nexus-firstboot.sh
+StandardOutput=journal+console
+StandardError=journal+console
+TimeoutStartSec=180
 RemainAfterExit=yes
 
 [Install]
@@ -154,8 +157,10 @@ else
 fi
 sed -i "s|^GRUB_CMDLINE_LINUX_DEFAULT=\"\(.*\)\"|GRUB_CMDLINE_LINUX_DEFAULT=\"\1 rootwait\"|" "$MNT/etc/default/grub" 2>/dev/null || true
 grep -q '^GRUB_CMDLINE_LINUX=' "$MNT/etc/default/grub" || echo 'GRUB_CMDLINE_LINUX=""' >> "$MNT/etc/default/grub"
-grep -q '^GRUB_TERMINAL=' "$MNT/etc/default/grub" || echo 'GRUB_TERMINAL="console serial"' >> "$MNT/etc/default/grub"
-grep -q '^GRUB_SERIAL_COMMAND=' "$MNT/etc/default/grub" || echo 'GRUB_SERIAL_COMMAND="serial --unit=0 --speed=115200"' >> "$MNT/etc/default/grub"
+if [ "$ARCH" = "x86_64" ]; then
+  grep -q '^GRUB_TERMINAL=' "$MNT/etc/default/grub" || echo 'GRUB_TERMINAL="console serial"' >> "$MNT/etc/default/grub"
+  grep -q '^GRUB_SERIAL_COMMAND=' "$MNT/etc/default/grub" || echo 'GRUB_SERIAL_COMMAND="serial --unit=0 --speed=115200"' >> "$MNT/etc/default/grub"
+fi
 
 # Generate grub.cfg, then install GRUB for UEFI.
 GRUBLOG="$OUT/build-debug-${ARCH}.log"

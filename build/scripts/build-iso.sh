@@ -41,12 +41,20 @@ mkdir -p config/bootloaders/isolinux
 if [ -d /usr/share/live/build/bootloaders/isolinux ]; then
   cp -aL /usr/share/live/build/bootloaders/isolinux/. config/bootloaders/isolinux/ 2>/dev/null || true
 fi
-for f in isolinux.bin vesamenu.c32; do
-  if [ ! -f "config/bootloaders/isolinux/$f" ]; then
-    src="$(find /usr -type f -name "$f" 2>/dev/null | head -1)"
+for f in isolinux.bin vesamenu.c32 menu.c32 ldlinux.c32 libcom32.c32 libutil.c32; do
+  if [ ! -s "config/bootloaders/isolinux/$f" ]; then
+    src=""
+    for d in /usr/lib/syslinux/modules/bios /usr/lib/syslinux/bios /usr/lib/ISOLINUX /usr/share/syslinux; do
+      if [ -f "$d/$f" ]; then src="$d/$f"; break; fi
+    done
+    if [ -z "$src" ]; then src="$(find /usr -type f -name "$f" 2>/dev/null | head -1)"; fi
     if [ -n "$src" ]; then cp -L "$src" "config/bootloaders/isolinux/$f"; fi
   fi
 done
+if [ ! -s config/bootloaders/isolinux/ldlinux.c32 ]; then
+  echo "ERROR: ldlinux.c32 not found; ISOLINUX will fail to boot" >&2
+  exit 1
+fi
 rm -f config/bootloaders/isolinux/splash.svg.in
 
 # Work around runners lacking /usr/bin/rsvg (librsvg2-bin old binary name).
